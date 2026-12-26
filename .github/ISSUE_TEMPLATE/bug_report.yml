@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a reproducible problem with GPT Image Studio.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not post API keys, tokens, private prompts or personal images.
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      placeholder: 0.1.0-beta.1
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: DSH version and OS
+      placeholder: DSH Desktop 0.3.0-rc.5, macOS
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: List the smallest set of steps that shows the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result and safe error code
+      placeholder: Remove secrets and personal data first.
+    validations:
+      required: true

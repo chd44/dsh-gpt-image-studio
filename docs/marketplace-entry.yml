@@ -1,0 +1,6 @@
+url: https://github.com/chd44/dsh-gpt-image-studio
+name: chd44/dsh-gpt-image-studio
+category: workflow
+description:
+  en: A lightweight GPT Image 2.6 workspace for DeepSeek Harness with chat generation, image editing and a local gallery.
+  zh: 为 DeepSeek Harness 提供轻量化 GPT Image 2.6 工作台，支持对话生图、图片编辑与本地图库。

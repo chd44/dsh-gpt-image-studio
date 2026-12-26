@@ -1,0 +1,68 @@
+{
+  "name": "dsh-gpt-image-studio",
+  "version": "0.1.0-beta.1",
+  "description": "A lightweight, privacy-focused GPT Image 2.6 studio for DeepSeek Harness with chat generation, editing and a local gallery.",
+  "license": "MIT",
+  "author": "chd44",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "homepage": "https://github.com/chd44/dsh-gpt-image-studio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chd44/dsh-gpt-image-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/chd44/dsh-gpt-image-studio/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "gpt-image",
+    "image-generation",
+    "ai-art"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./studio": "./src/studio.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "assets",
+    "docs",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "PRIVACY.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "build": "node --check index.js && node --check src/studio.js && node --check client.js && node --input-type=module -e \"import fs from 'node:fs';for(const p of ['cordis.patch.yml','locale/en.json','locale/zh.json','package.json'])JSON.parse(fs.readFileSync(p))\"",
+    "pack:check": "npm pack --dry-run --ignore-scripts --offline"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}
