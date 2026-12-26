@@ -22,6 +22,10 @@ The plugin is deliberately small. It calls the official OpenAI Images API direct
 
 > **Beta status:** `0.1.0-beta.1` is a source-only private beta. It has not been published to npm or submitted to a plugin market. See [Beta limitations](#beta-limitations).
 
+![GPT Image Studio workspace in light mode](assets/screenshots/studio-light.png)
+
+<sub>Screenshot from the packaged plugin installed in an isolated DSH profile. Demo gallery artwork and usage values are offline sample data, not personal images or OpenAI generations.</sub>
+
 ## Features
 
 - 🎨 **GPT Image 2.6** — choose `gpt-image-2.6-sunburst` for detailed work or `gpt-image-2.6-flare` for fast drafts.
@@ -32,6 +36,14 @@ The plugin is deliberately small. It calls the official OpenAI Images API direct
 - 🔐 **Private by design** — keys stay in DSH's credential service; the plugin does not store, log or return them.
 - 🪶 **Zero extra runtime dependencies** — a small native host and client bundle.
 - 🌐 **English and 简体中文** UI.
+
+### Dark mode and paid confirmation
+
+| Dark mode | Before a paid request |
+|---|---|
+| ![GPT Image Studio in dark mode](assets/screenshots/studio-dark.png) | ![Paid generation confirmation dialog](assets/screenshots/pay-confirm.png) |
+
+See [screenshot provenance](assets/screenshots/README.md). The paid dialog can be cancelled without sending a request.
 
 ## Compatibility
 
@@ -140,7 +152,7 @@ npm run build     # syntax and manifest validation
 npm run pack:check
 ```
 
-The tests use temporary directories and a fake `fetch`; they never call OpenAI or touch your real gallery. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The tests use temporary directories and a fake `fetch`; they never call OpenAI or touch your real gallery. See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the [beta verification log](docs/VERIFICATION.md).
 
 ## License
 

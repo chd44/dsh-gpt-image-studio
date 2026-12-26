@@ -22,6 +22,10 @@ GPT Image Studio 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-
 
 > **Beta 状态：** `0.1.0-beta.1` 是仅源码发布的私有测试版本，尚未发布到 npm，也尚未提交到插件市场。请先阅读[当前限制](#当前限制)。
 
+![GPT Image Studio 浅色工作台](assets/screenshots/studio-light.png)
+
+<sub>截图来自在隔离 DSH profile 中安装的打包插件。展示图库及 Token 数值为离线示例数据，不是个人图片，也不是 OpenAI 实际生成或计费数据。</sub>
+
 ## 功能
 
 - 🎨 **GPT Image 2.6**：`gpt-image-2.6-sunburst` 偏重细节，`gpt-image-2.6-flare` 适合快速草稿。
@@ -32,6 +36,14 @@ GPT Image Studio 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-
 - 🔐 **凭据隔离**：密钥留在 DSH 凭据服务，插件不保存、不记录、不返回密钥。
 - 🪶 **零额外运行时依赖**：独立原生 Host 与 Client Bundle。
 - 🌐 **中英文界面**。
+
+### 深色主题与付费确认
+
+| 深色主题 | 付费请求之前 |
+|---|---|
+| ![GPT Image Studio 深色主题](assets/screenshots/studio-dark.png) | ![付费生成确认弹窗](assets/screenshots/pay-confirm.png) |
+
+截图来源说明见 [assets/screenshots/README.md](assets/screenshots/README.md)。确认弹窗可以直接取消，不会发送请求。
 
 ## 兼容性
 
@@ -140,7 +152,7 @@ npm run build     # 语法与清单检查
 npm run pack:check
 ```
 
-测试只在临时目录运行，使用假的 `fetch`，不会调用 OpenAI，也不会读取你的真实图库。详见 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+测试只在临时目录运行，使用假的 `fetch`，不会调用 OpenAI，也不会读取你的真实图库。详见 [CONTRIBUTING.md](CONTRIBUTING.md)、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 和 [Beta 验证记录](docs/VERIFICATION.md)。
 
 ## 许可证
 

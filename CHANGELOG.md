@@ -17,6 +17,7 @@ First independent source beta for GitHub.
 - Paid confirmation dialog in the studio before generation or editing.
 - Cross-platform capability reporting; unsupported destructive/reveal actions are hidden and rejected.
 - Original project icon, MIT license, English and Chinese documentation, privacy/security notes and GitHub Actions CI.
+- Packaged-install smoke test in a fresh isolated DSH profile and README screenshots captured from the real UI using offline demo data.
 - Tool and gallery responses omit absolute local paths; metadata is allow-listed before leaving the host.
 
 ### Changed

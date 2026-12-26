@@ -13,3 +13,5 @@ coverage/
 !assets/*.jpg
 !assets/*.jpeg
 !assets/*.webp
+!assets/screenshots/
+!assets/screenshots/*.png
