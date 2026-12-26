@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, readFile, rename, stat, symlink, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile, readFile, rename, stat, symlink, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -176,6 +176,26 @@ test('gallery management requires confirmation, rejects unsafe targets and only 
   assert.ok(existsSync(join(dir, c.id + '.png')))
   for (const row of [a, b]) for (const ext of ['.png', '.json']) assert.ok(existsSync(join(dir, row.id + ext + '.trashed')))
   assert.deepEqual(calls[1][1].sort(), [a.id + '.png', a.id + '.json', b.id + '.png', b.id + '.json'].map(x => join(dir, x)).sort())
+})
+
+test('a gallery reached through a symlinked home directory still supports safe cleanup on its canonical root', async t => {
+  const base = await tempDir(t)
+  const actual = join(base, 'actual-gallery')
+  const linked = join(base, 'linked-home-gallery')
+  await mkdir(actual)
+  await symlink(actual, linked)
+  const files = {
+    capabilities: { trash: true, reveal: true },
+    async trash(paths) { for (const path of paths) await rename(path, path + '.trashed') },
+    async reveal(path) { assert.ok(path.startsWith(actual + '/')) }
+  }
+  const s = studio(creds, linked, async () => Response.json({ data: [{ b64_json: PNG }] }), files)
+  const row = await s.run({ prompt: 'a', confirm: true })
+  assert.equal(await realpath(linked), actual)
+  await s.manage('reveal', { ids: [row.id] })
+  await s.manage('trash', { ids: [row.id], confirmed: true })
+  assert.deepEqual(await s.list(), [])
+  assert.ok(existsSync(join(actual, row.id + '.png.trashed')))
 })
 
 test('platform capabilities disable destructive and reveal actions instead of pretending to succeed', async t => {

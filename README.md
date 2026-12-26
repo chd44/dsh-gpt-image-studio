@@ -37,7 +37,7 @@ The plugin is deliberately small. It calls the official OpenAI Images API direct
 
 | Component | Tested / supported |
 |---|---|
-| DeepSeek Harness Desktop | `0.3.0-rc.5`, macOS |
+| DeepSeek Harness runtime | `0.3.0-rc.5`, isolated web profile on macOS; Desktop integration is not replaced by this beta |
 | Node.js | `>=22.19.0` |
 | Text generation and image editing | API path covered by offline tests; direct OpenAI requests only |
 | Gallery delete and Finder reveal | macOS only |

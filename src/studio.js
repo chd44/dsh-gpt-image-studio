@@ -93,11 +93,15 @@ export function platformFiles(platform = process.platform) {
  * `confirm: true` is a required guardrail; callers must still obtain real user consent.
  */
 export function studio(credentials, dir, send = fetch, files = platformFiles()) {
+  let root = dir
+  const prepare = async () => {
+    await mkdir(dir, { recursive: true, mode: 0o700 })
+    root = await realpath(dir)
+  }
   const read = async (id, extension) => {
     check(isId(id))
-    return readFile(join(dir, id + extension), { flag: constants.O_RDONLY | constants.O_NOFOLLOW })
+    return readFile(join(root, id + extension), { flag: constants.O_RDONLY | constants.O_NOFOLLOW })
   }
-  const prepare = () => mkdir(dir, { recursive: true, mode: 0o700 })
 
   async function list() {
     await prepare()
@@ -130,6 +134,7 @@ export function studio(credentials, dir, send = fetch, files = platformFiles()) 
     const [source, reference, mask] = [args.source, args.reference, args.mask].map(value => value === '' ? undefined : value)
     const edit = source !== undefined || reference !== undefined
     check(edit || mask === undefined)
+    await prepare()
     let body = JSON.stringify(fields)
     if (edit) {
       body = new FormData()
@@ -147,7 +152,6 @@ export function studio(credentials, dir, send = fetch, files = platformFiles()) 
 
     const key = (await credentials.resolve(KEY_REF))?.value?.trim()
     check(key && /^[!-~]+$/.test(key), 'credential')
-    await prepare()
     const headers = { Authorization: 'Bearer ' + key }
     if (!edit) headers['Content-Type'] = 'application/json'
 
@@ -176,8 +180,8 @@ export function studio(credentials, dir, send = fetch, files = platformFiles()) 
     check(bytes.toString('hex', 0, 8) === '89504e470d0a1a0a', 'response')
 
     const id = randomUUID()
-    const png = join(dir, id + '.png')
-    const metadata = join(dir, id + '.json')
+    const png = join(root, id + '.png')
+    const metadata = join(root, id + '.json')
     const row = publicRow({ id, time: Date.now(), ...fields, source: source ?? null, usage: usageOf(result.usage) })
     const options = { mode: 0o600, flag: 'wx' }
     try {
@@ -195,12 +199,12 @@ export function studio(credentials, dir, send = fetch, files = platformFiles()) 
     check(action === 'trash' ? confirmed === true : action === 'reveal' && ids.length === 1)
     check(action === 'trash' || action === 'reveal')
     check(files.capabilities?.[action] === true, 'platform')
-    check(await realpath(dir) === dir, 'local')
+    await prepare()
 
     const paths = []
     for (const id of ids) {
-      const png = join(dir, id + '.png')
-      const metadata = join(dir, id + '.json')
+      const png = join(root, id + '.png')
+      const metadata = join(root, id + '.json')
       check((await lstat(metadata)).isFile(), 'local')
       const row = JSON.parse(await read(id, '.json'))
       check(row.id === id, 'local')
@@ -226,7 +230,7 @@ export function studio(credentials, dir, send = fetch, files = platformFiles()) 
     run,
     list,
     manage,
-    png: id => read(id, '.png'),
+    png: async id => { await prepare(); return read(id, '.png') },
     capabilities: () => ({ ...files.capabilities })
   }
 }

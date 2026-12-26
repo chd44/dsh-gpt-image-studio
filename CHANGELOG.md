@@ -25,6 +25,7 @@ First independent source beta for GitHub.
 - Tool result no longer includes a local path.
 - Gallery token total explicitly described as current gallery only, not a bill.
 - Existing personal plugin and gallery remain untouched.
+- Gallery root paths are canonicalized so Trash and reveal work when the home directory is reached through a symlink.
 
 ### Not included yet
 

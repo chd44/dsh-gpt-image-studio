@@ -37,7 +37,7 @@ GPT Image Studio 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-
 
 | 项目 | 已验证 / 支持情况 |
 |---|---|
-| DeepSeek Harness Desktop | `0.3.0-rc.5`，macOS |
+| DeepSeek Harness 运行时 | `0.3.0-rc.5`，macOS 隔离 web profile；本测试版不会替换 Desktop 配置 |
 | Node.js | `>=22.19.0` |
 | 文生图与图片编辑 | API 路径已有离线测试；仅直连 OpenAI 官方接口 |
 | 图库删除、Finder 定位 | 目前仅 macOS |
