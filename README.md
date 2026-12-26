@@ -20,7 +20,7 @@ GPT Image Studio adds two ways to work with **GPT Image 2.6** inside [DeepSeek H
 
 The plugin is deliberately small. It calls the official OpenAI Images API directly, uses your existing DSH `OPENAI_API_KEY`, has no extra runtime dependencies, and does not include ads, analytics, accounts or a proxy server.
 
-> **Beta status:** `0.1.0-beta.1` is a source-only private beta. It has not been published to npm or submitted to a plugin market. See [Beta limitations](#beta-limitations).
+> **Beta status:** `0.1.0-beta.1` is a public source beta. It is not yet published to npm or submitted to a plugin market. See [Beta limitations](#beta-limitations).
 
 ![GPT Image Studio workspace in light mode](assets/screenshots/studio-light.png)
 
@@ -51,7 +51,7 @@ See [screenshot provenance](assets/screenshots/README.md). The paid dialog can b
 |---|---|
 | DeepSeek Harness runtime | `0.3.0-rc.5`, isolated web profile on macOS; Desktop integration is not replaced by this beta |
 | Node.js | `>=22.19.0` |
-| Text generation and image editing | API path covered by offline tests; direct OpenAI requests only |
+| Text generation | Flare/low live smoke tested; Sunburst and edits covered by offline tests |
 | Gallery delete and Finder reveal | macOS only |
 | Windows / Linux | Generate, download and manage through Finder-style actions are not available; hide or disable destructive actions cleanly |
 | Chat tool name | `gpt_image_studio_26` |

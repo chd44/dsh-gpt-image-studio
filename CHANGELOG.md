@@ -18,6 +18,7 @@ First independent source beta for GitHub.
 - Cross-platform capability reporting; unsupported destructive/reveal actions are hidden and rejected.
 - Original project icon, MIT license, English and Chinese documentation, privacy/security notes and GitHub Actions CI.
 - Packaged-install smoke test in a fresh isolated DSH profile and README screenshots captured from the real UI using offline demo data.
+- One live Flare/low/1024×1024 smoke generation through the packaged plugin in an isolated profile: 34 input and 824 output tokens; stored locally without exposing paths or credentials.
 - Tool and gallery responses omit absolute local paths; metadata is allow-listed before leaving the host.
 
 ### Changed

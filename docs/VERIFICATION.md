@@ -26,7 +26,17 @@ A temporary `HOME`, `DSH_HOME` and web profile were created under `/tmp`; no rea
 
 ## Not performed
 
-- No real OpenAI generation, edit, mask request or billing call was made for this beta verification. The original personal plugin had one earlier live smoke test, but that is not evidence for new paths such as the paid dialog or this package name.
-- No Sunburst or editing quality evaluation against the live API.
+- The earlier offline verification made no OpenAI request. A subsequent separate live smoke test (below) made exactly one paid Flare request.
+- No live Sunburst, edit or mask evaluation. The earlier offline verification covered only the generated paths with a fake `fetch`.
 - No Windows or Linux DSH runtime test; the macOS-only capability behavior is covered by offline tests.
-- No public GitHub visibility change, npm publish or community-market submission.
+- No npm publish or community-market submission at the time of this log.
+
+## Live paid smoke test
+
+- Used the real `OPENAI_API_KEY` from the existing DSH credential store only for a temporary isolated process environment; the key was neither printed nor copied into a file or gallery metadata.
+- Installed the `dsh-gpt-image-studio` source package into a fresh `/tmp` web profile and opened the actual sidebar in a separate headless Chrome profile.
+- Entered: `一张极简风图标：暖橙色太阳从深蓝海面升起，几何色块，无文字。`
+- Settings: `gpt-image-2.6-flare`, `low` quality, `low` complexity, `1024x1024`, PNG, `confirm: true` through the UI's paid confirmation dialog.
+- The single request completed in about 7 seconds. The UI reported success and saved one 1024 × 1024 PNG in the isolated gallery; the metadata reported `input_tokens: 34`, `output_tokens: 824`, `total_tokens: 858`.
+- The API key did not appear in the tool response, gallery metadata or UI. The test image was copied to the user's workspace as `gpt-image-studio-live-smoke.png`; the temporary profile and service were removed afterward.
+- The request was not retried.

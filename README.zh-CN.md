@@ -20,7 +20,7 @@ GPT Image Studio 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-
 
 插件刻意保持轻量：直接调用 OpenAI 官方 Images API，优先复用 DSH 已保存的 `OPENAI_API_KEY`，没有额外运行时依赖，也没有广告、统计、开发者账号或中转服务器。
 
-> **Beta 状态：** `0.1.0-beta.1` 是仅源码发布的私有测试版本，尚未发布到 npm，也尚未提交到插件市场。请先阅读[当前限制](#当前限制)。
+> **Beta 状态：** `0.1.0-beta.1` 是公开源码测试版，尚未发布到 npm，也尚未提交到插件市场。请先阅读[当前限制](#当前限制)。
 
 ![GPT Image Studio 浅色工作台](assets/screenshots/studio-light.png)
 
@@ -51,7 +51,7 @@ GPT Image Studio 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-
 |---|---|
 | DeepSeek Harness 运行时 | `0.3.0-rc.5`，macOS 隔离 web profile；本测试版不会替换 Desktop 配置 |
 | Node.js | `>=22.19.0` |
-| 文生图与图片编辑 | API 路径已有离线测试；仅直连 OpenAI 官方接口 |
+| 文生图 | Flare/low 已实测；Sunburst 与编辑路径由离线测试覆盖 |
 | 图库删除、Finder 定位 | 目前仅 macOS |
 | Windows / Linux | 可以生成和下载；删除与 Finder 操作会隐藏并由后端返回 `platform` |
 | 对话工具名 | `gpt_image_studio_26` |
