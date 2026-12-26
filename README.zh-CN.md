@@ -7,152 +7,194 @@
 **为 DeepSeek Harness 打造的轻量原生 GPT Image 2.6 绘图工作台。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.0--beta.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.0--beta.4-blue.svg)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-macOS-black.svg)](#兼容性)
 [![DSH plugin](https://img.shields.io/badge/DeepSeek%20Harness-plugin-blue.svg)](package.json)
 
 简体中文 · [English](README.md)
 
-GPT Image Studio 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中加入两种使用 **GPT Image 2.6** 的方式：
+GPT Image Studio 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 增加两个入口：
 
 - **对话生图**：原生工具 `gpt_image_studio_26`。
-- **可视化工作台**：左侧栏独立入口，支持文生图、上传参考图、本地涂抹修改和历史图库。
+- **可视化工作台**：左侧栏独立页面，支持文生图、参考图上传、整图与局部蒙版编辑、本地图库及故障恢复。
 
-插件刻意保持轻量：直接调用 OpenAI 官方 Images API，优先复用 DSH 已保存的 `OPENAI_API_KEY`，没有额外运行时依赖，也没有广告、统计、开发者账号或中转服务器。
+插件直接调用 OpenAI 官方 Images API，通过 Host 端 `ctx.credentials` 读取已有的 `OPENAI_API_KEY`，没有额外运行时 npm 依赖，也没有广告、遥测、开发者账号或中转服务器。
 
-> **Beta 状态：** `0.1.0-beta.1` 是公开源码测试版，尚未发布到 npm，也尚未提交到插件市场。请先阅读[当前限制](#当前限制)。
+> **Beta 状态：** `0.1.0-beta.4` 通过 [GitHub 预发布版](https://github.com/chd44/dsh-gpt-image-studio/releases/tag/v0.1.0-beta.4) 提供。发布前通过了自动化测试、隔离 DSH 安装与真实 Chromium 浏览器回归、原生审批卡流程、一次真实付费 Flare 文生图和一次真实付费 Flare 蒙版局部编辑（图片 API 共 2 次请求）。详见 [docs/VERIFICATION.md](https://github.com/chd44/dsh-gpt-image-studio/blob/main/docs/VERIFICATION.md) 和下方限制。
 
-![GPT Image Studio 浅色工作台](assets/screenshots/studio-light.png)
+![GPT Image Studio 工作台](assets/screenshots/studio-light.png)
 
-<sub>截图来自在隔离 DSH profile 中安装的打包插件。展示图库及 Token 数值为离线示例数据，不是个人图片，也不是 OpenAI 实际生成或计费数据。</sub>
+<sub>截图来自 beta.1 的视觉基线，早于 beta.2 到 beta.4 的安全界面。带缩略图的不可变确认快照、高对比蒙版预览、未决/请求历史区、恢复警告与日志清理入口未体现在旧截图中。截图中的示例图和用量均为离线样本，不是个人图片或 OpenAI 账单数据。</sub>
 
-## 功能
+## beta.4 的主要内容
 
-- 🎨 **GPT Image 2.6**：`gpt-image-2.6-sunburst` 偏重细节，`gpt-image-2.6-flare` 适合快速草稿。
-- 💬 **对话与工作台共用图库**：同一个后端服务同时支撑对话工具和左侧栏页面。
-- 🖼️ **创建与编辑**：文字描述、PNG/JPEG/WebP 参考图、多轮原图编辑和透明蒙版局部修改。
-- 🗂️ **本地图库**：保存 PNG、提示词、参数和 API 回报的 Token 用量，跨会话可见。
-- 🧹 **安全清理**：单张、多选和清空图库，删除前确认，并移入 Mac 废纸篓以便恢复。
-- 🔐 **凭据隔离**：密钥留在 DSH 凭据服务，插件不保存、不记录、不返回密钥。
-- 🪶 **零额外运行时依赖**：独立原生 Host 与 Client Bundle。
-- 🌐 **中英文界面**。
+**相对 beta.3 的变化**
 
-### 深色主题与付费确认
+- **清理日志只清理日志。** “清理已结束日志”只移除请求日志文件；恢复图片、恢复元数据和临时文件全部保留。任何日志删除失败会返回失败/部分失败，不再虚报成功。
+- **恢复不再猜着覆盖原件。** 正式、恢复、临时和内存候选逐份验证；有内容指纹时选择匹配的正确副本；无法区分两份不同有效图片时全部保留、都可下载并禁用自动重试。读取现有正式元数据暂时失败时拒绝重试，不再用空提示词/用量覆盖。
+- **日志不可读不等于没有风险。** 尝试所有有效日志副本后仍无法读取时，显示 `unreadable_journal` 并纳入 Host 风险签名；旧确认被拒绝，新确认弹窗明确警告，页面列出不可读日志。
+- **浅色/白色底图也能看清选区。** 付费确认框增加独立高对比蒙版预览（深色底、白色选区），叠加层不再使用滤色混合；浏览器测试核对确认图样式与实际提交的蒙版像素。
+- **请求完成后页面会更新。** 空闲/前台时对执行中请求进行有上限的轮询，刷新/回到前台会重新核对；回执丢失但后来保存的同一请求会自动清空未改动草稿并提示成功，已改写的新草稿则保留。返回再进入工作台保留明确的图库/参考图编辑模式与提示词，蒙版笔触安全清除。作品被移除后的预览错误不再锁死无关文字草稿，改为可继续新文生图的提示；已保存但作品文件缺失的记录会明确显示。
+- **生成期间离开会核对请求。** 发送前保存请求编号与提交时的草稿。再进入工作台按该编号核对：已保存则清空未修改的旧草稿、选中作品并提示完成；用户已写的新草稿保留；仍在执行、结果未知或暂时无法核对时显示准确的阻止/警告提示，绝不自动重发。刷新/回到前台与有上限轮询可在“回执丢失且首次状态查询失败”后恢复核对已保存请求。用户仍可明确再次确认同一提示词，产生一次新的付费请求。
+- **清理界面与范围一致。** 中英文清理确认文案都明确包括“已移入废纸篓且确认移动成功的作品所对应的已结束请求日志”。首次保存成功会立即在本地请求列表加入已保存记录，无需刷新即可看到“清理已结束日志”入口。删除弹窗改为“只处理本次确认时选中的条目”，不再声称列出编号却只显示数量。
+- **小体验修复：** 上传失败区分文件过大、类型不支持、浏览器解码失败、像素超限、转 PNG 后过大；聊天工具说明明确 JPEG/WebP 整图以及蒙版需要 PNG 第一张图的限制。
+- Node 测试增至 61 项；浏览器增加执行中回执丢失轮询、编辑模式保留、具体上传错误、蒙版预览、清理保留恢复副本、日志不可读风险等场景。
 
-| 深色主题 | 付费请求之前 |
-|---|---|
-| ![GPT Image Studio 深色主题](assets/screenshots/studio-dark.png) | ![付费生成确认弹窗](assets/screenshots/pay-confirm.png) |
+**保留自 beta.3**
 
-截图来源说明见 [assets/screenshots/README.md](assets/screenshots/README.md)。确认弹窗可以直接取消，不会发送请求。
+- **预览与提交绑定同一份字节。** 图库状态行携带完整 PNG 的 SHA-256；预览 URL 请求该精确哈希，Host 在内容不一致时拒绝提供另一版本。当前预览加载完成前禁止进入付费编辑。确认弹窗展示实际底图/选区缩略图和快照哈希，`prepare` 在任何授权或发送前拒绝不匹配的 `sourceHash`；刷新后只重新加载新内容并在再次确认时提交新图。
+- **回执、风险与失败信息保持一致。** `prepare` 捕获未决请求签名；`create`（以及聊天审批路径）在发送前由 Host 再次核对。如果另一窗口或入口在此期间产生新的未知请求，旧确认会以 `risk-changed` 被拒绝且 0 次发送。浏览器读取回执正文失败时按授权编号查询 `GET ?request=<id>`；若服务端已保存则展示作品，不会静默重发。已拒绝、未知、保存失败的请求记录刷新后仍保留；HTTP 400/401/403/429 与 408、5xx、超时、空响应、坏正文分开处理。
+- **恢复优先选择完整副本。** Host 逐个实读验证最终 PNG、恢复区、未改名 `.tmp-*` 和进程内存，选用第一份可验证原图；损坏的恢复 PNG 不再遮挡正常正式 PNG。正式 JSON 缺失/损坏可从恢复元数据或请求日志重建。即使日志更新失败，状态仍根据可验证作品推导为 `saved`；确定已生成但磁盘和内存都没有原件时单独显示“原件已丢失”，不会当作普通失败。
+- **删除与保留范围准确。** 废纸篓只移走图库 PNG 与作品 JSON；请求日志（含提示词）、恢复副本、临时文件和聊天记录仍保留。另有需确认的入口只清理已结束请求日志，永不删除未决证据。废纸篓已移动目录却丢失系统回执时返回 `uncertain`，不会误称失败并尝试回滚。
+- **格式完整性与尺寸。** PNG 现可完整解码 Adam7 交错各 pass、校验调色板/索引色、块顺序和全部行数据；JPEG 校验完整标记/帧/扫描结构，WebP 必须包含真实帧而不只是 VP8X 头。声明 MIME 必须与实际内容一致。请求尺寸 `size` 与实际输出宽高分开记录，不一致时提示并保留有效图片。
+- **更快刷新与更强交互。** 一次状态刷新对每个完整 PNG 与元数据各读取一次、PNG 解码一次（Beta 2 为两次）；本机 10 张 1024² 中位刷新耗时约从 393ms 降至 204ms。无效蒙版可在原处修正无需刷新，小图画笔宽度自适应，pointerup 会补画最后一段；时间戳/内容校验避免迟到图片覆盖新预览或未完成笔画。
+- **浏览器回归**固定 `zh-CN`，另用全新 `en-US` profile 做英文界面烟测，并覆盖加载中替换底图、回执丢失核对、HTTP 拒绝信息保留、其他入口引入新风险、无效蒙版修正、日志清理、画布卸载等。beta.3 时 Node 测试为 54 项。
+
+- **一次授权对应一次实际请求**
+  - 侧栏点击「生成图片 / 应用修改」只做校验并生成不可变的操作快照，返回短时有效、只能消费一次的授权。确认弹窗展示本次实际操作、底图、是否包含蒙版、模型、参数和提示词。只有再次点击确认才会发送。
+  - 对话工具不再接受模型自填的 `confirm: true`。Host 注册 `tools/pre-execute` 门禁，对每次 `gpt_image_studio_26` 调用返回 `ask`，由 DSH 的原生一次性审批（`allowed-once`）在执行前决定；拒绝、取消或审批不可用都不会发送，新的调用需要新的审批。
+  - 同一图库同时最多有一个付费请求在途。授权在网络调用前原子消费；重复点击、重放或并发提交不能复用；不会自动重试。
+- **明确区分请求状态**
+  - `in_flight`（已发送待结果）、`unknown`（网络/中止/响应无法验证，可能已计费）、`failed`（明确 HTTP 拒绝）、`saved`、`save_failed`。
+  - 每个付费请求都有持久化编号。重启后遗留的 `in_flight` 会变为 `unknown`；刷新和重新进入面板不会清除未决警告。
+- **图片已生成但本地保存失败时可恢复**
+  - 一旦收到有效图片字节，最终元数据写入失败会保留私有恢复副本。侧栏可「下载 PNG」或「重试本地保存」；重试不会调用 OpenAI。
+  - 如果连恢复写入也失败，字节会保留在当前进程内存中供下载与本地保存重试。
+- **编辑意图保持一致**
+  - 换图失败会先清除旧图并阻止提交，直到重新选到有效图片或显式清空草稿；预览加载失败也不会把编辑静默转为文生图。
+  - 准备授权时记录图库底图指纹，发送前复核；底图已移除或被替换时返回 `stale`，上游请求数为 0。
+  - 浏览器把 JPEG/WebP 上传统一转为 PNG（使用浏览器处理后的方向），服务端还会校验参考图。
+- **图片与蒙版校验**
+  - 无额外运行时依赖地校验 PNG CRC、块结构、zlib 数据、行过滤/长度与尺寸；解析 JPEG/WebP 尺寸。界面参考图上限为 16 MB、1600 万像素；PNG 解析前限制解码预算为 64 MiB，避免极小压缩体在 Host 端占用无界内存。
+  - 局部蒙版必须是 8 位、非隔行、带 alpha 的 PNG，尺寸与第一张输入图一致，并且同时存在透明和不透明像素；非 PNG 底图配蒙版会被拒绝。
+- **可恢复的本地图库**
+  - 完整作品必须文件名与内部 id 一致且 PNG 可验证。缺图、损坏元数据、坏图、孤立图片、异常文件类型分别展示，不会使面板崩溃。
+  - 统计只包含可读取的完整现存作品，不同用量的覆盖张数分别标出，缺值与 0 分开。
+  - 删除先把一个已校验作品的 PNG/JSON 暂存到隐藏目录，再把整个目录交给 macOS 废纸篓；失败会回滚，回滚中断可在下次准备图库时自动恢复。批量操作逐项返回结果。
+- **隐私与分发**
+  - 密钥只留在 Host 端；不进入浏览器、请求日志、恢复元数据或工具返回。
+  - 工具返回不包含 prompt 和 source id（prompt 本身仍是对话中的工具参数）。图库 API 只返回允许字段，不返回本机路径。
+  - 图库根目录及子目录为当前用户私有 `0700`，文件 `0600`；已有图库根目录在准备时也会收紧权限。
+- **自动化覆盖**：61 项 Node 测试、真实 `npm pack`/解包检查、真实 Chromium 对模拟上游的 E2E，以及隔离安装/卸载。
 
 ## 兼容性
 
-| 项目 | 已验证 / 支持情况 |
+| 项目 | 当前证据 |
 |---|---|
-| DeepSeek Harness 运行时 | `0.3.0-rc.5`，macOS 隔离 web profile；本测试版不会替换 Desktop 配置 |
-| Node.js | `>=22.19.0` |
-| 文生图 | Flare/low 已实测；Sunburst 与编辑路径由离线测试覆盖 |
-| 图库删除、Finder 定位 | 目前仅 macOS |
-| Windows / Linux | 可以生成和下载；删除与 Finder 操作会隐藏并由后端返回 `platform` |
-| 对话工具名 | `gpt_image_studio_26` |
+| DSH 运行时 | `0.3.0-rc.5`，macOS，隔离 `web` profile |
+| Node.js | `>=22.19.0`；离线套件在 Node 22.23.2 与 24.22.3 运行 |
+| 文生图 | Beta 4 发布验证于 2026-12-26 真实 Flare low/low 1024×1024 成功（65 输入 / 824 输出 / 889 总 tokens）；beta.1 也有真实 Flare 烟测 |
+| 编辑、蒙版、Sunburst | Beta 4 发布验证真实 Flare low/low 1024×1024 蒙版编辑成功（1127 输入 / 824 输出 / 1951 总 tokens）；改色成功，但杯口/手柄形状略有变化。Sunburst、更高画质与其他尺寸未真实验证 |
+| 对话审批 | Host 集成测试覆盖允许/拒绝/取消；真实 DSH Web 原生审批卡由用户点击一次「允许一次」（`allowed-once`），本地 mock 与真实图片 API 各只发送一次。未人工点击拒绝/取消，也未在 Electron 外壳完成人工点击走查 |
+| Windows / Linux | 预计支持生成与下载，但未在 DSH 运行时实机验证；图库删除和 Finder 定位仅 macOS |
+| DSH Desktop profile | beta.4 验证未修改真实 Desktop profile，只用临时隔离 profile |
 
-当前 Beta 尚未在所有 DSH 版本、操作系统或 OpenAI 账户类型上实测。组织验证、模型权限和扣费由 OpenAI 控制。
+OpenAI 组织验证、模型权限和计费由 OpenAI 控制，请在启用付费功能前确认自己的账户。
 
 ## 环境要求
 
-1. 支持本地插件 Bundle 的 DeepSeek Harness Desktop。
-2. 一个有 GPT Image 2.6 权限和 API 余额的 OpenAI 官方 API Key。
-3. Node.js `>=22.19.0`。
+1. 可安装插件 Bundle 的 DeepSeek Harness Desktop。`0.3.0-rc.5` 是已测试运行时；更新版本可能兼容，但本 Beta 不声称已验证。
+2. 有 GPT Image 2.6 权限和 API 余额的 OpenAI **API Key**。
+3. 运行源码测试或 DSH CLI profile 时需要 Node.js `>=22.19.0`。
 
-本插件使用 **OpenAI API 按量计费**。ChatGPT 订阅不是 API Key，本插件不通过 OAuth 登录，也不经第三方中转。
+本插件走 **OpenAI API 按量计费**。ChatGPT 订阅不等同于 API Key；插件不提供 OAuth 登录、自定义中转或第三方模型。
 
-## 安装（私有测试版）
+## 从 GitHub 安装
 
-尚未发布到 npm。项目维护者可以安装本地检出目录：
+适用于已测试的 DeepSeek Harness 0.3.0-rc.5 及兼容版本。这个 Beta 通过 GitHub Releases 分发，安装插件无需 npm 账号。
 
-```bash
-git clone https://github.com/chd44/dsh-gpt-image-studio.git
-cd dsh-gpt-image-studio
-npm test
+### 桌面版
+
+1. 打开「插件」，点击「添加插件」旁的箭头，选择「安装第三方插件」。
+2. 在自定义安装源输入框中粘贴完整地址。
+
+```text
+https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/dsh-gpt-image-studio-0.1.0-beta.4.tgz
 ```
 
-随后在 DSH Desktop 中打开 **Plugins → Add plugin**，选择本地包目录；也可以使用 DSH CLI 并传入绝对路径：
+3. 核对来源和版本，安装并启用插件。按提示重启后，从侧栏打开「AI 绘图」。
 
-```bash
-dsh plugin --profile desktop add "/absolute/path/to/dsh-gpt-image-studio"
+也可以[下载插件 ZIP](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/dsh-gpt-image-studio-0.1.0-beta.4.zip)，解压到固定位置，在同一个对话框输入包含 `package.json` 的文件夹绝对路径。安装后请保留该文件夹。两种压缩包均可用 [SHA256SUMS.txt](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/SHA256SUMS.txt) 核对。
+
+### 命令行 · web 配置
+
+```sh
+dsh plugin --profile web add 'https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/dsh-gpt-image-studio-0.1.0-beta.4.tgz'
 ```
 
-如果当前环境需要重启，请重启 DSH。未来正式发布时会补充 npm 与插件市场安装方式。
+若 web 服务正在运行，请重启使插件生效。卸载时运行 `dsh plugin --profile web remove dsh-gpt-image-studio`。桌面版由应用自行管理，请在「插件」页安装和卸载。
 
 ## 配置 API Key
 
-在 DSH 凭据设置中保存名为 `OPENAI_API_KEY` 的 OpenAI 官方 API Key。插件在真正发起请求时才通过 Host 端的 `ctx.credentials` 读取；不会读取 `.env` 文件，也不会接受浏览器上传的 Key。
+在 DSH 凭据设置中保存名为 `OPENAI_API_KEY` 的 OpenAI API Key（也可使用 DSH 正常的启动环境提供）。插件只在真正发送时才通过 Host 端 `ctx.credentials` 读取；不会直接读 `.env`，也不接受浏览器上传 Key。
 
-请不要把真实 Key 提交到仓库，也不要粘贴到 Issue 中。
+请不要把真实 Key 提交到仓库或粘贴到 Issue。
 
-## 使用方法
+## 左侧栏使用方法
 
-### 左侧栏工作台
+1. 打开左侧栏 **AI 绘图 / GPT Image Studio**。
+2. 输入提示词、选择模型和参数，可选上传 PNG/JPEG/WebP 参考图。
+3. 点击「生成图片」或「应用修改」。此时还不会调用 OpenAI：插件只校验草稿并展示冻结的确认快照。
+4. 核对操作类型、底图/蒙版状态、参数和提示词。点击「确认生成（付费）」才会发送一次；取消不发送。
+5. 编辑时选择图库作品并「继续编辑」，或上传参考图。「局部修改」进入蒙版画布。重复选择同一缩略图会保留已加载尺寸；多指触控只跟踪当前第一个活动指针，Pointer Cancel 会撤销当前一笔。
+6. 如果请求结果为 `unknown`，**未决请求** 区域会持续显示编号并提示再次提交可能另收费。刷新或重新进入面板不会隐藏。如果选区已清除，必须重新明确选择局部或整图编辑，不会静默改变操作类型。
+7. 如果图片已生成但保存失败，在 **待恢复的已生成图片** 中下载或仅重试本地保存；不要重新生成。
 
-1. 打开左侧栏的 **AI 绘图 / GPT Image Studio**。
-2. 输入画面描述、选择模型和参数，点击「生成图片」。
-3. 查看付费确认弹窗并确认；图片会立即保存到本地图库。
-4. 选择历史图片后点「继续编辑」，也可以直接上传参考图。需要局部修改时在预览上涂抹。
-5. 点击「多选」可勾选多张图片并一起移入废纸篓；误删可从 Mac 废纸篓恢复。
+## 对话工具
 
-### 在对话里使用
+可让 DSH Agent 生成或编辑图片。Host 工具 `gpt_image_studio_26` 在执行前通过 DSH 原生审批为**本次调用**获取一次性授权；每次授权只对应本次调用，用户拒绝、取消或没有可用审批通道时不会发送请求，也没有自动重试。
 
-直接对 DSH Agent 说：
+如果当前 DSH 会话关闭审批或没有应答者，对话工具会以拒绝方式关闭；请改用侧栏确认。若 Host 配置把审批交给机器应答者，则使用该机器决定，插件无法覆盖 Host 的审批策略。
 
-> 用 GPT Image 2.6 Flare 低画质生成 1 张图：珊瑚红日落下的悉尼歌剧院，丝网印刷旅行海报风格，无文字。
+工具输入为 `prompt`、`model`、`quality`、`complexity`、`size`、`source`、`reference`、`mask`，**没有 `confirm` 输入**；传入 `confirm: true` 会因未知字段被拒绝。工具返回图库 id、保存/恢复状态、参数和 API 回报用量，不包含 prompt、source id 或本机路径。
 
-`gpt_image_studio_26` 工具要求 `confirm: true`。Agent 必须得到你的明确同意，才能将该字段设为 `true`。独立版使用不同的工具名，因此可以与个人版共存。插件不会自动重试付费请求：遇到网络错误或结果不明确时，请先检查图库，再决定是否重新生成。
+每次只生成 1 张 PNG，刻意不支持 `n` 和自动重试。
 
-工具返回值包含图库 id、图片元数据和 API 回报的 Token 用量，**不包含你的本机绝对路径**。
+## 本地数据、恢复和删除
 
-| 输入 | 取值 / 含义 |
+图库根目录：`~/Pictures/GPT Image Studio/<profile-hash>/`。
+
+| 路径 | 内容 |
 |---|---|
-| `prompt` | 必填，最多 32,000 字符 |
-| `confirm` | 必填，必须是用户明确同意后的 `true` |
-| `model` | `gpt-image-2.6-sunburst`（默认）、`gpt-image-2.6-flare` |
-| `quality` | `high`（默认）、`medium`、`low`、`auto` |
-| `complexity` | `high`（默认）、`medium`、`low` |
-| `size` | `auto`（默认）、`1024x1024`、`1536x1024`、`1024x1536`、`2048x2048` |
-| `source` | 要编辑的图库 UUID |
-| `reference` | 用户提供的 PNG、JPEG 或 WebP Data URL（界面限制 16 MB） |
-| `mask` | 同尺寸 PNG Data URL，透明区域表示要修改的位置 |
+| `<uuid>.png`、`<uuid>.json` | 完整作品与允许字段元数据（提示词、模型、参数、来源 id、回报用量） |
+| `.requests/<id>.json` | 本地请求日志（`in_flight`、`unknown`、`failed`、`saved`、`save_failed`），为恢复保存提示词/参数；不是远端日志 |
+| `.recovery/<id>.png/.json` | 保存失败后的持久恢复副本 |
+| `.trash-staging/<id>/` | 删除前暂存的完整文件对，使系统废纸篓调用只移动一个目录；上次崩溃遗留会自动恢复 |
 
-每次请求只生成 1 张 PNG。刻意不支持 `n` 和自动重试。
+目录权限 `0700`，文件 `0600`；已有图库根目录在准备时也会收紧。请求日志和恢复副本可能包含与元数据类似的本地提示词。删除会通过 macOS 废纸篓移动文件；损坏或缺图条目可单独清理。交给废纸篓的是暂存目录，因此恢复时可能看到包含 PNG/JSON 的文件夹。
 
-## 本地数据与隐私
+界面中的 Token 覆盖按每个字段自己的样本数显示，缺值不当作 0；只统计仍在图库中的完整作品，**不是账单**。
 
-- 图库位置：`~/Pictures/GPT Image Studio/<profile-hash>/`（macOS 及使用 Pictures 目录的系统）。
-- 每张作品包含 `<uuid>.png` 与 `<uuid>.json`，记录提示词、模型、参数、时间、来源 id 和 API 回报的 Token 用量。文件权限为当前用户私有（目录 `0700`，文件 `0600`）。
-- 插件不会把 API Key 写入图库或日志，也不发送遥测。
-- 生成时，提示词、所选参考图、蒙版和原图会发送到 `api.openai.com`，并受 OpenAI 自身条款与隐私政策约束。
-- 图库里的 Token 合计只统计现存作品，删除作品后相应数字会减少；它**不是账单**。
+## 隐私
 
-完整边界见 [PRIVACY.md](PRIVACY.md) 和 [SECURITY.md](SECURITY.md)。
+详见 [PRIVACY.md](PRIVACY.md)。简而言之：提示词、所选底图/参考图和蒙版只在确认后直接发送到 OpenAI；本地元数据、请求日志、恢复文件保存在用户的 Pictures 目录；没有遥测或第三方端点。与其他工具调用一样，对话工具参数（包括完整 prompt 和用户提供的图片 Data URL）属于模型可见的对话上下文；通过 `source` 选择本地图库作品时，由 Host 读取该图并在确认的编辑执行时发给 OpenAI。
 
-## 当前限制
+## 当前限制与未验证项目
 
-- 目前只有 macOS 实现了废纸篓和 Finder 定位；其他平台可以生成和下载，危险操作按钮会隐藏，Host 会返回 `platform`。
-- 每次只生成 1 张 PNG；暂无批量任务、GIF 或 SVG 输出。
-- 仅支持 OpenAI 官方 API；暂无自定义 Base URL、中转、ChatGPT OAuth 或第三方模型。
-- 图库一次读取全部元数据；分页和缩略图缓存留待后续版本。
-- Token 是 API 回报的参考值，不是账单核对工具。
-- 自动化测试不会发起真实付费生图；网络和文件边界使用离线替身测试。
-- 尚未发布 npm 包或 DSH 社区插件市场，仓库归 `chd44` 所有。
+- 断线后请先刷新并检查图库，再决定是否重新生成。再次确认可能再次收费。局部编辑切换页面后请核对选区，必要时重新绘制。多窗口操作遇到回执提示时，请核对请求记录。
 
-## 开发
+- Beta 4 真实环境验证只使用了 `gpt-image-2.6-flare`、`low` 画质、`low` 复杂度、`1024x1024`：一次文生图、一次蒙版局部编辑，共两次付费图片 API 请求。Sunburst、其他画质/尺寸组合、参考图上传、多轮编辑以及真实付费断网路径未实测。API 上报 usage 为文生图 889 tokens、编辑 1951 tokens；没有独立核实账单。费用估算使用 [OpenAI 公开 token 单价](https://developers.openai.com/api/docs/pricing)，不是发票。
+- 对话审批：Host 集成测试覆盖允许/拒绝/取消；真实 DSH Web 原生审批卡由用户点击一次「允许一次」（`allowed-once`），仅发送一次图片请求。未由人工点击拒绝/取消，也未在 Electron Desktop 外壳完成人工审批点击走查；免费审批演练使用本地 mock 上游，但仍消耗了 DeepSeek 聊天 tokens。
+- Windows/Linux 的 DSH 运行未实测。macOS 废纸篓/Finder 已做离线测试，系统调用只在临时文件上实测。
+- 暂无分页/缩略图缓存、批量生成、GIF/SVG、自定义 Base URL、中转或第三方模型。
+- PNG 校验会解开非隔行与 Adam7 交错像素并校验调色板。交错参考图可接受；本地蒙版仍必须是 8 位 RGBA/灰度+alpha、非隔行，且同时含透明和不透明像素。
+- 蒙版格式/尺寸规则遵循 OpenAI 文档；beta.4 未付费验证所有组合。真实低画质编辑成功把橙色杯改成绿色，但杯口/手柄和桌面反光有轻微变化。
+- 单图库单请求并发保护是进程内的；多个 DSH 进程同时写同一图库没有跨进程协调。暂存恢复是尽力而为。
+- 最终和恢复写入都失败时，图片字节只在当前进程内存中，退出前必须下载。
+- 不同有效图片的恢复冲突会全部保留供用户手动处理，自动重试保持禁用直至冲突解决。正式元数据暂时无法读取时暂停重试，避免覆盖提示词/用量。不可读日志会使旧确认失效并向用户列出；只有重新明确确认后才允许新请求。
+- 跨窗口请求完成更新依靠空闲/可见时有上限的轮询以及刷新/前台重新核对（约两秒级，不是毫秒实时同步）。画笔宽度会自适应，但没有用户笔刷大小或缩放控制。
+- 这是公开 Beta，不是稳定版；不声称已完成独立安全审计或获得 OpenAI 官方背书。
+
+## 开发与验证
 
 ```bash
-npm test          # node:test 离线测试
-npm run build     # 语法与清单检查
+npm test
+npm run build
 npm run pack:check
+npm run test:browser   # 需要 macOS + 已安装 DSH Desktop + Chrome，仅使用模拟上游
 ```
 
-测试只在临时目录运行，使用假的 `fetch`，不会调用 OpenAI，也不会读取你的真实图库。详见 [CONTRIBUTING.md](CONTRIBUTING.md)、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 和 [Beta 验证记录](docs/VERIFICATION.md)。
+Node 套件只使用临时目录、假 `fetch`、假平台适配器和故障注入存储，不会调用真实 OpenAI 或读取个人图库。浏览器测试把真实 npm 压缩包安装到隔离 profile，在 Chromium 中操作真实界面，只通过测试预加载拦截 OpenAI Images 端点，结束时卸载插件。详见 [CONTRIBUTING.md](CONTRIBUTING.md)、[架构](docs/ARCHITECTURE.md) 和[验证摘要](https://github.com/chd44/dsh-gpt-image-studio/blob/main/docs/VERIFICATION.md)。
 
 ## 许可证
 

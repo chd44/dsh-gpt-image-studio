@@ -1,43 +1,61 @@
 # Privacy
 
-GPT Image Studio is a local DeepSeek Harness plugin. It has no developer-operated backend, account system or telemetry.
+GPT Image Studio is a local DeepSeek Harness plugin. It has no developer-operated backend, account system, telemetry or advertising endpoint.
 
-## What leaves your computer
+## What is sent to OpenAI
 
-When you confirm a generation or edit, the plugin sends the following directly to `https://api.openai.com/v1/images/generations` or `/edits`:
+Only after the user confirms a sidebar snapshot, or DSH's native one-time approval allows a chat tool call, the host sends directly to `https://api.openai.com/v1/images/generations` or `/edits`:
 
 - the prompt and selected GPT Image 2.6 parameters;
-- the selected gallery source PNG;
-- a user-supplied reference image and/or mask, if used;
-- your OpenAI API key in the `Authorization` header.
+- the selected gallery source PNG or normalized reference image;
+- a user-supplied mask, if used;
+- the user's OpenAI API key in the `Authorization` header.
 
-OpenAI processes that request under its own terms and privacy policy. This project cannot control OpenAI's retention or billing. Feature availability and organization verification are determined by OpenAI.
+OpenAI processes that request under its own terms, privacy policy and retention rules. Organization verification, model access and billing are controlled by OpenAI. No request is routed through a third-party relay.
 
-No request is sent to a third-party relay. There are no analytics calls, advertisements or remote configuration fetches in this plugin.
+## What is visible in the chat and approval UI
 
-## What is stored locally
+Chat tool arguments are part of the conversation visible to the model and DSH's session record. That includes the full prompt and any `reference`/`mask` data URLs the user supplied through chat. The tool result is deliberately minimized to id, saved/recovery state, model/parameters and reported usage; it does not return the prompt, source id, local paths or API key.
 
-Gallery directory:
+The plugin's DSH approval request includes a localized reason with the operation, model, parameters, source id/reference/mask flags, input dimensions, SHA-256 fingerprints of the actual source/reference/mask bytes, unresolved request ids when present, and the complete prompt. DSH's approval service records requests/decisions in its session audit log, so that full prompt and input summary become part of that local audit record. The sidebar confirmation also displays the prompt, actual base/selection thumbnails and immutable snapshot hashes locally. The DSH approval card does not render image thumbnails; it shows text and content fingerprints instead.
 
-```text
-~/Pictures/GPT Image Studio/<profile-hash>/
-```
+A local gallery id used as `source` is read by the host from the local gallery; the image is not attached to the model context. Its bytes are sent to OpenAI when the confirmed edit executes.
 
-Each successful generation stores `<uuid>.png` and `<uuid>.json`. The JSON contains the prompt, model, quality, complexity, size, output format, timestamp, optional source id and the token usage reported by OpenAI. It does **not** store the API key or the local filesystem path. The plugin restricts the directory to mode `0700` and files to `0600`.
+## Local data
 
-The API key remains in DeepSeek Harness's credential service. The plugin resolves it only on the host when making an API request. It is not returned to the browser, written to gallery metadata or included in tool output.
+Gallery root: `~/Pictures/GPT Image Studio/<profile-hash>/`.
 
-Deleting a work on macOS moves its PNG and JSON to the system Trash, where macOS or you may recover them. This plugin has no remote copy of your gallery.
+| Path | Data |
+|---|---|
+| `<uuid>.png`, `<uuid>.json` | Complete image and allow-listed metadata: prompt, model, parameters, timestamp, optional source id, API-reported token usage |
+| `.requests/<id>.json` | Local request journal for paid-call safety/recovery; includes request id, state, parameters/prompt, optional source id and reported usage |
+| `.recovery/<id>.png/.json` | Durable recovery copy when final saving fails |
+| `.trash-staging/<id>/` | Validated item folder staged before a macOS Trash call; removed or restored automatically |
 
-## What is shared with the chat model
+Directories are restricted to the current user (`0700`; existing gallery root and plugin-created subdirectories are tightened when prepared) and files are written with `0600` on POSIX. The API key is not stored in any of these files. Prompts in local metadata/journals/recovery are ordinary plaintext files protected by the user's OS account.
 
-The native `gpt_image_studio_26` tool returns a JSON summary with gallery id, parameters, token usage and `saved: true`. It does not return the local path or API key. As with any tool result, that summary may be included in your DSH conversation context according to your DSH configuration. Your prompt and the images you choose to edit are sent to OpenAI only when a paid request is made.
+Interrupted atomic writes may leave `.tmp-<uuid>` image or metadata files beside the final or recovery files; these are validated as recovery candidates and removed after a successful local repair. They have the same local sensitivity as the corresponding image/metadata and are never sent anywhere.
+
+`清除图库 / Clear gallery` in the sidebar moves the listed gallery PNG and work JSON to Trash; it does not erase the independent `.requests` journal (which contains prompts), `.recovery` copies or temporary files. Unresolved request records remain visible so an uncertain paid call is not silently forgotten. The separate **Clear finished logs** action removes only request-journal files for saved works whose gallery item is still complete (or already moved to Trash), plus failed/cancelled requests with no valid image. It never deletes recovery images, recovery metadata, temporary images or temp metadata; unknown, in-flight, save-failed and recovery evidence are kept. The user can remove remaining local plugin data through the filesystem after resolving pending requests.
+
+The displayed token coverage is per-field and only covers complete works still in the gallery. It is not a bill. Deleting works reduces displayed totals.
+
+## Credentials
+
+The API key remains in DeepSeek Harness's credential service or launch environment. The plugin resolves it on the host only when sending a confirmed request. It is not returned to the browser, included in gallery metadata/journals/recovery, or included in tool output.
+
+## Deletion and recovery
+
+On macOS, deletion stages a validated item directory and passes that directory to the system Trash API. The user can restore it from Trash (it may appear as a folder containing the PNG and JSON). On failure, the plugin attempts to restore files; unresolved staging directories are restored on the next gallery preparation. Other operating systems do not implement Trash/reveal in this beta.
+
+Recovery retry is local only and performs no OpenAI request. If both final and recovery writes fail, bytes remain in process memory only until exit.
 
 ## Your choices
 
-- Delete local works from the gallery; on macOS they go to Trash.
+- Delete works from the gallery; on macOS they go to Trash.
+- Resolve unknown requests before retrying, since another confirmation can produce another charge.
 - Revoke the API key in your OpenAI account at any time.
-- Do not upload images you are not permitted to send to OpenAI.
-- Read or modify this MIT-licensed source before installing it.
+- Do not submit images or prompts you are not allowed to send to OpenAI.
+- Read this MIT-licensed source or install in a disposable profile before trusting a beta.
 
-Questions or corrections can be raised through the repository's issue tracker without including private data.
+Do not post real API keys, private prompts or personal images in issues. Security reports should follow [SECURITY.md](SECURITY.md).

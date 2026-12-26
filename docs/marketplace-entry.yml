@@ -1,7 +1,7 @@
 url: https://github.com/chd44/dsh-gpt-image-studio
 name: chd44/dsh-gpt-image-studio
-category: workflow
+category: vision
 icon: https://raw.githubusercontent.com/chd44/dsh-gpt-image-studio/main/assets/icon-180.png
 description:
-  en: A lightweight GPT Image 2.6 workspace for DeepSeek Harness with chat generation, image editing and a local gallery.
-  zh: 为 DeepSeek Harness 提供轻量化 GPT Image 2.6 工作台，支持对话生图、图片编辑与本地图库。
+  en: A lightweight GPT Image 2.6 studio for DeepSeek Harness with content-bound previews and confirmation, one-time paid approval, receipt reconciliation, recovery and a local gallery; bring your own OpenAI API key, billed by usage.
+  zh: 为 DeepSeek Harness 提供轻量化 GPT Image 2.6 绘图工作台，支持内容绑定的预览与确认、一次性付费授权、回执核对、故障恢复与本地图库；需自备 OpenAI API Key，按量计费。

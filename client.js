@@ -5,6 +5,10 @@ window.__ModuleLoader__.load({
     const h = R.createElement
     const SLOT_ID = 'dsh-gpt-image-studio:studio'
     const URL_BASE = '/dsh-gpt-image-studio'
+    const MAX_REFERENCE_BYTES = 16 * 1024 * 1024
+    const MAX_REFERENCE_PIXELS = 16000000
+    const MAX_REFERENCE_DATA_URL = 22369680
+    const requestHeaders = action => ({ 'Content-Type': 'application/json', 'X-DSH-Image': action })
     const css = `.gptimg{height:100%;overflow:auto;container-type:inline-size;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.55;--line:var(--dsw-alias-border-l1);--layer:var(--dsw-alias-bg-layer-1);--accent:var(--dsw-alias-brand-primary);--muted:var(--dsw-alias-label-secondary)}
     .gptimg *{box-sizing:border-box;min-width:0}.gptimg article{max-width:1120px;margin:auto;padding:24px clamp(14px,4cqw,48px)}
     .gptimg .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.gptimg h2,.gptimg h3{margin:0 auto 0 0;font-weight:600}.gptimg h2{font-size:20px}.gptimg h3{font-size:16px}
@@ -18,9 +22,13 @@ window.__ModuleLoader__.load({
     .gptimg small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.gptimg .err{color:var(--dsw-alias-state-error-primary)}.gptimg progress{width:100%;accent-color:var(--accent)}
     .gptimg .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:12px;margin-top:14px}.gptimg .gallery button{padding:4px;text-align:left}.gptimg .gallery img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}.gptimg .gallery small{margin:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gptimg [aria-pressed=true]{border-color:var(--accent)}
     .gptimg .badge{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
-    .gptimg .notice{margin-top:8px}.gptimg .actions{margin-bottom:16px}.gptimg .meta{margin-top:8px}
-    .gptimg dialog{width:min(440px,90vw);padding:20px;background:var(--layer);color:inherit;border:1px solid var(--line);border-radius:14px}
-    .gptimg dialog::backdrop{background:rgb(0 0 0 / .36)}.gptimg dialog p{margin:10px 0 18px;color:var(--muted)}
+    .gptimg .notice{margin-top:8px}.gptimg .actions{margin-bottom:16px}.gptimg .meta{margin-top:8px}.gptimg .section{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--layer)}
+    .gptimg .warning{border-color:var(--dsw-alias-state-warning-primary,var(--line))}.gptimg .issue-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+    .gptimg .recovery{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.gptimg .recovery:first-of-type{border-top:0}.gptimg .recovery img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+    .gptimg dialog{width:min(520px,92vw);padding:20px;background:var(--layer);color:inherit;border:1px solid var(--line);border-radius:14px}
+    .gptimg dialog::backdrop{background:rgb(0 0 0 / .36)}.gptimg dialog p{margin:10px 0 14px;color:var(--muted)}.gptimg .preview-meta{display:flex;flex-direction:column;gap:4px;margin:10px 0 16px;padding:10px;border:1px solid var(--line);border-radius:8px}
+    .gptimg .confirm-media{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px}.gptimg .confirm-image{position:relative;display:inline-block;align-self:center;max-width:100%}.gptimg .confirm-image>img:first-child{display:block;max-width:100%;max-height:220px;border-radius:8px}.gptimg .mask-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;mix-blend-mode:normal;opacity:.9;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #fff)}
+    .gptimg .mask-preview{display:grid;place-items:center;min-height:88px;max-height:180px;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#17212c;overflow:hidden}.gptimg .mask-preview img{display:block;max-width:100%;max-height:164px;filter:brightness(0) invert(1);opacity:1}
     @container(max-width:720px){.gptimg .grid{grid-template-columns:1fr}.gptimg .stage{min-height:210px}}`
 
     function Icon({ size = 20 }) {
@@ -32,6 +40,97 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = () => reject(codeError('encode'))
+        reader.readAsDataURL(blob)
+      })
+    }
+
+    function codeError(code) {
+      const error = Error(code)
+      error.code = code
+      return error
+    }
+
+    async function sha256Blob(blob) {
+      if (!globalThis.crypto?.subtle) throw codeError('encode')
+      const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+      return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+    }
+
+    async function normalizeImage(file) {
+      const url = URL.createObjectURL(file)
+      try {
+        const image = new Image()
+        image.decoding = 'async'
+        image.src = url
+        try {
+          if (image.decode) await image.decode()
+          else await new Promise((resolve, reject) => {
+            image.onload = resolve
+            image.onerror = () => reject(Error('image-decode'))
+          })
+        } catch {
+          throw codeError('decode')
+        }
+        const width = image.naturalWidth
+        const height = image.naturalHeight
+        if (!width || !height || width * height > MAX_REFERENCE_PIXELS) throw codeError('image-size')
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d')
+        if (!context) throw codeError('encode')
+        context.drawImage(image, 0, 0, width, height)
+        const png = await new Promise((resolve, reject) => {
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(codeError('encode')), 'image/png')
+        })
+        if (png.size > MAX_REFERENCE_BYTES) throw codeError('png-size')
+        const sha256 = await sha256Blob(png)
+        const dataUrl = await blobToDataUrl(png)
+        if (typeof dataUrl !== 'string' || dataUrl.length >= MAX_REFERENCE_DATA_URL) throw codeError('png-size')
+        return { dataUrl, width, height, sha256 }
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    }
+
+    function draftFromState(state) {
+      const current = state.items.find(item => item.id === state.selected)
+      const key = state.reference ? (state.referenceHash ? `ref:${state.referenceHash}` : null)
+        : current?.imageHash ? `item:${current.id}:${current.imageHash}` : null
+      const request = {
+        prompt: state.prompt, model: state.model, size: state.size,
+        quality: state.quality, complexity: state.complexity
+      }
+      if (state.reference) request.reference = state.reference
+      else if (state.selected && state.edit) {
+        request.source = state.selected
+        if (state.loadedKey === key && current?.imageHash) request.sourceHash = current.imageHash
+      }
+      if (state.mark && state.painted) request.mask = state.painted
+      return { request, configured: state.configured, referenceHash: state.reference ? state.referenceHash : null }
+    }
+
+    function sameDraft(a, b) {
+      return !!a && !!b && JSON.stringify(a) === JSON.stringify(b)
+    }
+
+    function sourceKeyFor(state) {
+      if (state.reference) return state.referenceHash ? `ref:${state.referenceHash}` : null
+      const current = state.items.find(item => item.id === state.selected)
+      return current?.imageHash ? `item:${current.id}:${current.imageHash}` : null
+    }
+
+    function imageSrcFor(state, current) {
+      if (state.reference) return state.reference
+      if (!current) return null
+      return URL_BASE + '?id=' + current.id + (current.imageHash ? '&hash=' + current.imageHash : '')
+    }
+
     return {
       inject: ['slots', 'layout', 'locale'],
       apply(ctx) {
@@ -41,44 +140,174 @@ window.__ModuleLoader__.load({
           if (ctx.layout.panelInfo.getSnapshot().activePanelId === SLOT_ID) ctx.layout.selectPanel(null)
         }
         let state = {
-          items: [], picked: [], multi: false, capabilities: { trash: false, reveal: false },
+          items: [], issues: [], requests: [], recoveries: [], journalIssues: [],
+          capabilities: { trash: false, reveal: false }, credentialError: null,
+          configured: null, picked: [], multi: false,
           prompt: '', model: 'gpt-image-2.6-sunburst', size: 'auto', quality: 'high',
-          complexity: 'high', busy: false, configured: null, natural: null
+          complexity: 'high', busy: false, preparing: false, natural: null,
+          reference: null, referenceName: '', referenceHash: null, loadedKey: null,
+          selected: null, edit: false, mark: false, painted: null,
+          prepared: null, drawing: false, draftError: null, requestError: null,
+          requestId: null, systemError: null, submittedDraft: null, receiptNotice: ''
         }
         let version = 0
+        let operationSeq = 0
+        const clearImage = {
+          reference: null, referenceName: '', referenceHash: null, loadedKey: null,
+          edit: false, selected: null, mark: false, painted: null, natural: null, drawing: false
+        }
+        const clearDraftFields = { ...clearImage, prepared: null, draftError: null }
         const listeners = new Set()
         const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn) }
         const update = patch => { state = { ...state, ...patch }; listeners.forEach(fn => fn()) }
         const life = new AbortController()
 
-        async function api(options) {
-          const response = await fetch(URL_BASE, { ...options, signal: life.signal })
-          const text = await response.text()
-          let data = null
-          try { data = text ? JSON.parse(text) : null } catch { /* DSH may return plain text for auth failures. */ }
-          if (!response.ok) {
-            if (data?.error) throw Error(data.error)
-            if (response.status === 401 || response.status === 403) throw Error('access')
-            throw Error('local')
+        async function api(options = {}) {
+          const { query, reconcileId, ...fetchOptions } = options
+          let url = URL_BASE
+          if (query) url += '?' + new URLSearchParams(query)
+          let response
+          try {
+            response = await fetch(url, { ...fetchOptions, signal: life.signal })
+          } catch (cause) {
+            const error = Error('network')
+            error.code = 'network'
+            error.cause = cause
+            if (reconcileId) error.requestId = reconcileId
+            throw error
           }
-          if (!data) throw Error('local')
+          let text
+          try {
+            text = await response.text()
+          } catch (cause) {
+            const error = Error('receipt')
+            error.code = 'receipt'
+            error.cause = cause
+            if (reconcileId) error.requestId = reconcileId
+            throw error
+          }
+          let data = null
+          let parsed = false
+          try { data = text ? JSON.parse(text) : null; parsed = !!data } catch { /* DSH auth can return plain text */ }
+          if (!response.ok) {
+            const error = Error(data?.error || (response.status === 401 || response.status === 403 ? 'access' : 'local'))
+            error.code = data?.error || (response.status === 401 || response.status === 403 ? 'access' : 'local')
+            if (data?.requestId) error.requestId = data.requestId
+            if (reconcileId && !error.requestId) error.requestId = reconcileId
+            error.status = response.status
+            throw error
+          }
+          if (!data) {
+            const error = Error('receipt')
+            error.code = 'receipt'
+            if (reconcileId) error.requestId = reconcileId
+            error.parsed = parsed
+            throw error
+          }
           return data
+        }
+
+        function cancelPrepared(grant) {
+          if (!grant) return
+          api({ method: 'POST', headers: requestHeaders('cancel'), body: JSON.stringify({ authorizationId: grant.authorizationId }) }).catch(() => {})
+        }
+
+        function closePrepared() {
+          const prepared = state.prepared
+          if (!prepared) return
+          update({ prepared: null })
+          cancelPrepared(prepared)
         }
 
         async function refresh() {
           const current = ++version
+          const oldPrepared = state.prepared
+          if (oldPrepared) update({ prepared: null })
+          cancelPrepared(oldPrepared)
           try {
             const data = await api()
             if (current !== version) return
             const ids = new Set(data.items.map(item => item.id))
             const removed = state.selected && !ids.has(state.selected)
-            update({
-              ...data, error: null,
-              picked: state.picked.filter(id => ids.has(id)),
-              ...(removed ? { selected: null, edit: false, mark: false, painted: null, natural: null } : {})
-            })
-          } catch {
-            if (current === version) update({ error: 'local' })
+            const oldItem = state.items.find(item => item.id === state.selected)
+            const newItem = data.items.find(item => item.id === state.selected)
+            const changed = oldItem && newItem && oldItem.imageHash !== newItem.imageHash
+            const patch = {
+              ...data, systemError: null,
+              picked: state.picked.filter(id => ids.has(id))
+            }
+            if (state.reference) {
+              // A selected gallery item is not the active base while an
+              // uploaded reference is displayed; do not invalidate its preview.
+              if (removed) patch.selected = null
+            } else if (removed) {
+              patch.selected = null
+              patch.edit = false
+              patch.mark = false
+              patch.painted = null
+              patch.natural = null
+              patch.loadedKey = null
+              patch.drawing = false
+              if (state.edit) patch.draftError = 'invalid-source'
+            } else if (changed) {
+              patch.mark = false
+              patch.painted = null
+              patch.natural = null
+              patch.loadedKey = null
+              patch.drawing = false
+            }
+            const pendingId = state.requestId
+            if (pendingId) {
+              const request = data.requests.find(item => item.id === pendingId)
+              if (request?.status === 'saved') {
+                const item = data.items.find(entry => entry.id === pendingId)
+                if (item) {
+                  const unchanged = state.submittedDraft && sameDraft(draftFromState(state), state.submittedDraft)
+                  if (unchanged) {
+                    Object.assign(patch, clearDraftFields, {
+                      prompt: '', selected: item.id, requestError: null, requestId: null,
+                      submittedDraft: null,
+                      receiptNotice: t(
+                        '此前的请求已完成并保存为本地作品，草稿已清空。没有重复发送。',
+                        'The earlier request finished and was saved locally; the draft was cleared. Nothing was sent twice.'
+                      )
+                    })
+                  } else {
+                    Object.assign(patch, {
+                      requestError: null, requestId: null, submittedDraft: null,
+                      receiptNotice: t(
+                        '先前的请求已保存为本地作品；你的新草稿已保留。',
+                        'The earlier request was saved locally; your new draft was kept.'
+                      )
+                    })
+                  }
+                } else {
+                  Object.assign(patch, {
+                    requestError: 'local', requestId: pendingId,
+                    receiptNotice: t(
+                      '请求记录显示已保存，但对应作品文件当前不可读取。请刷新并检查图库，不要立即重新生成。',
+                      'The request journal says saved, but the work files are not readable right now. Refresh and inspect the gallery before generating again.'
+                    )
+                  })
+                }
+              } else if (request?.status === 'in_flight') {
+                Object.assign(patch, { requestError: 'in_flight', requestId: pendingId })
+              } else if (request && ['failed', 'save_failed', 'unknown', 'cancelled'].includes(request.status)) {
+                const code = request.status === 'save_failed' ? 'save'
+                  : request.status === 'failed' ? (request.error || 'failed') : request.status
+                Object.assign(patch, {
+                  requestError: code, requestId: pendingId, submittedDraft: null,
+                  receiptNotice: ''
+                })
+              } else if (!request) {
+                Object.assign(patch, { requestError: 'receipt', requestId: pendingId })
+              }
+            }
+            update(patch)
+            return data
+          } catch (error) {
+            if (current === version) update({ systemError: error.code || 'local' })
+            return null
           }
         }
 
@@ -90,100 +319,387 @@ window.__ModuleLoader__.load({
           const paint = R.useRef()
           const picture = R.useRef()
           const last = R.useRef()
+          const activePointer = R.useRef(null)
+          const beforeStroke = R.useRef(null)
+          const paintedBefore = R.useRef(null)
+          const uploadSeq = R.useRef(0)
           const deleteDialog = R.useRef()
           const generateDialog = R.useRef()
+          const purgeDialog = R.useRef()
+          const prepareButton = R.useRef()
+          const pageTitle = R.useRef()
+          const pendingFocus = R.useRef(null)
+          const deleteReturnFocus = R.useRef(null)
+          const purgeReturnFocus = R.useRef(null)
+          const pollAttempts = R.useRef(0)
+          const alive = R.useRef(true)
           const [pendingDelete, setPendingDelete] = R.useState(null)
-          const [pendingGenerate, setPendingGenerate] = R.useState(false)
+          const [pendingPurge, setPendingPurge] = R.useState(false)
           const [notice, setNotice] = R.useState('')
 
+          R.useEffect(() => { if (s.receiptNotice) setNotice('') }, [s.receiptNotice])
+
           R.useEffect(() => {
-            if (!state.busy) refresh()
+            alive.current = true
+            refresh()
             return () => {
+              alive.current = false
+              ++version
+              ++operationSeq
+              ++uploadSeq.current
               const recent = latest.current
-              if (recent.mark) update({ mark: false, painted: null })
+              if (recent.prepared) cancelPrepared(recent.prepared)
+              activePointer.current = null
+              beforeStroke.current = null
+              last.current = null
+              const selectedExists = recent.selected && recent.items.some(item => item.id === recent.selected)
+              const keepReference = !!recent.reference
+              const keepSelected = !keepReference && selectedExists ? recent.selected : selectedExists ? recent.selected : null
+              const keepImage = keepReference || !!keepSelected
+              update({
+                prepared: null, busy: false, preparing: false, drawing: false,
+                mark: false, painted: null,
+                reference: recent.reference, referenceName: recent.referenceName, referenceHash: recent.referenceHash,
+                selected: keepSelected,
+                edit: !!recent.edit && keepImage,
+                natural: keepImage ? recent.natural : null,
+                loadedKey: keepImage ? recent.loadedKey : null,
+                draftError: ['invalid', 'invalid-source'].includes(recent.draftError) ? recent.draftError : null,
+              })
             }
           }, [])
-          R.useEffect(() => { if (pendingDelete) deleteDialog.current?.showModal() }, [pendingDelete])
-          R.useEffect(() => { if (pendingGenerate) generateDialog.current?.showModal() }, [pendingGenerate])
 
-          const btn = (label, onClick, props = {}) => h('button', { type: 'button', onClick, disabled: s.busy, ...props }, label)
+          R.useEffect(() => {
+            const dialog = deleteDialog.current
+            if (pendingDelete && dialog && !dialog.open) dialog.showModal()
+            if (!pendingDelete && dialog?.open) dialog.close()
+          }, [pendingDelete])
+
+          R.useEffect(() => {
+            const dialog = purgeDialog.current
+            if (pendingPurge && dialog && !dialog.open) dialog.showModal()
+            if (!pendingPurge && dialog?.open) dialog.close()
+          }, [pendingPurge])
+
+          function restoreFocus(target) {
+            const candidate = target?.isConnected ? target : null
+            if (candidate && !candidate.disabled) {
+              pendingFocus.current = null
+              candidate.focus()
+              return
+            }
+            pendingFocus.current = candidate ?? prepareButton.current ?? pageTitle.current
+          }
+
+          R.useEffect(() => {
+            if (s.busy) return
+            const target = pendingFocus.current
+            if (!target) return
+            pendingFocus.current = null
+            if (target.isConnected && !target.disabled) target.focus()
+            else if (pageTitle.current?.isConnected) pageTitle.current.focus()
+          }, [s.busy])
+
+          const pollingActive = !s.busy && (
+            s.requests.some(request => request.status === 'in_flight') ||
+            s.requestError === 'in_flight' || s.requestError === 'receipt'
+          )
+          R.useEffect(() => {
+            pollAttempts.current = 0
+            if (!pollingActive) return
+            const timer = setInterval(() => {
+              if (document.visibilityState === 'visible' && pollAttempts.current < 60) {
+                pollAttempts.current++
+                refresh()
+              }
+            }, 2000)
+            return () => clearInterval(timer)
+          }, [pollingActive, s.requestId])
+
+          R.useEffect(() => {
+            const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+            document.addEventListener('visibilitychange', onVisible)
+            window.addEventListener('focus', onVisible)
+            return () => {
+              document.removeEventListener('visibilitychange', onVisible)
+              window.removeEventListener('focus', onVisible)
+            }
+          }, [])
+
+          R.useEffect(() => {
+            const dialog = generateDialog.current
+            if (s.prepared && dialog && !dialog.open) dialog.showModal()
+            if (!s.prepared && dialog?.open) {
+              dialog.close()
+              const target = prepareButton.current
+              if (target?.isConnected && !target.disabled) target.focus()
+            }
+          }, [s.prepared])
+
+          R.useEffect(() => {
+            if (s.prepared && !sameDraft(draftFromState(s), s.prepared.draft)) closePrepared()
+          }, [s.prompt, s.model, s.size, s.quality, s.complexity, s.reference, s.referenceHash, s.selected, s.edit, s.mark, s.painted, s.configured, s.loadedKey, s.prepared])
+
+          // If the canvas disappears while a pointer is still down, roll back
+          // that stroke and release the drawing lock so a remounted canvas works.
+          R.useEffect(() => () => {
+            if (activePointer.current === null) return
+            activePointer.current = null
+            beforeStroke.current = null
+            last.current = null
+            if (alive.current) update({ painted: paintedBefore.current, drawing: false })
+          }, [s.mark, s.natural, s.selected, s.reference])
+
+          const activeBusy = s.busy || s.preparing
+          const busy = activeBusy || s.drawing
+          const btn = (label, onClick, props = {}) => h('button', { type: 'button', onClick, disabled: busy, ...props }, label)
           const current = s.items.find(item => item.id === s.selected)
-          const image = s.reference || (current && URL_BASE + '?id=' + current.id)
-          const editing = !!s.reference || s.edit
-          const clear = { reference: null, edit: false, selected: null, mark: false, painted: null, natural: null, error: null }
+          const displayKey = sourceKeyFor(s)
+          const image = imageSrcFor(s, current)
+          const editing = !!s.reference || (!!s.selected && s.edit)
+          const previewReady = !image || (!!displayKey && s.loadedKey === displayKey && !!s.natural)
+          const hasInFlight = s.requests.some(request => request.status === 'in_flight')
+          const hasUnknown = s.requests.some(request => request.status === 'unknown')
+          const imageBlocked = [
+            'invalid', 'file-size', 'file-type', 'decode', 'image-size', 'png-size', 'encode',
+            'mask-base', 'invalid-source'
+          ].includes(s.draftError)
+          const canGenerate = !busy && s.configured === true && !hasInFlight && !imageBlocked &&
+            !!s.prompt.trim() && !(s.mark && !s.painted) && (!editing || previewReady)
+          const modelLabel = model => model === 'gpt-image-2.6-sunburst' ? 'Sunburst' : model === 'gpt-image-2.6-flare' ? 'Flare' : model
+
           const select = (field, label, options) => h('label', null, label,
-            h('select', { value: s[field], disabled: s.busy, onChange: e => update({ [field]: e.target.value }) },
+            h('select', { value: s[field], disabled: busy || !!s.prepared, onChange: e => update({ [field]: e.target.value }) },
               options.map(([key, value]) => h('option', { key, value: key }, value))))
           const levels = [['high', t('高', 'High')], ['medium', t('中', 'Medium')], ['low', t('低', 'Low')]]
           const auto = ['auto', t('自动', 'Auto')]
-          const modelLabel = s.model === 'gpt-image-2.6-sunburst' ? 'Sunburst' : 'Flare'
+          const statusLabel = status => ({
+            in_flight: t('处理中', 'In flight'), unknown: t('结果未知', 'Result unknown'),
+            save_failed: t('图片已生成但保存失败', 'Generated, but saving failed'),
+            saved: t('已保存', 'Saved'), failed: t('请求被拒绝', 'Rejected'),
+            cancelled: t('未发送', 'Not sent')
+          })[status] || status
+          const issueLabel = status => ({
+            missing_image: t('缺少图片', 'Missing image'), invalid_metadata: t('元数据损坏', 'Damaged record'),
+            invalid_image: t('图片已损坏', 'Invalid image'), orphan_image: t('只有图片，缺少记录', 'Image without a record'),
+            unsafe: t('文件类型异常', 'Unexpected file type'), missing_entry: t('条目已不存在', 'Entry missing')
+          })[status] || status
 
           async function manage(action, ids) {
-            if (state.busy || !ids.length) return
-            const trash = action === 'trash'
+            if (state.busy || state.preparing || state.drawing || !ids.length) return
+            const op = ++operationSeq
             ++version
-            update({ busy: true })
-            setNotice('')
+            update({ busy: true, prepared: null, drawing: false })
             setPendingDelete(null)
+            setNotice('')
             try {
-              const result = await api({
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-DSH-Image': action },
-                body: JSON.stringify({ ids, confirmed: trash })
-              })
-              if (trash) {
-                const removed = new Set(ids)
-                update({ items: state.items.filter(item => !removed.has(item.id)), multi: false, picked: [], ...(removed.has(state.selected) ? clear : {}) })
-                setNotice(t(`已将 ${result.count} 张图片及记录移入废纸篓。`, `${result.count} items moved to Trash.`))
+              const result = await api({ method: 'POST', headers: requestHeaders(action), body: JSON.stringify({ ids, confirmed: action === 'trash' }) })
+              if (!alive.current || operationSeq !== op) return
+              const complete = result.results.filter(item => item.status === (action === 'trash' ? 'trashed' : 'revealed')).length
+              if (action === 'trash') {
+                const uncertain = result.results.filter(item => item.status === 'uncertain').length
+                const failed = ids.length - complete - uncertain
+                const parts = []
+                if (complete) parts.push(t(`${complete} 项已移入废纸篓`, `${complete} moved to Trash`))
+                if (failed) parts.push(t(`${failed} 项失败`, `${failed} failed`))
+                if (uncertain) parts.push(t(`${uncertain} 项系统响应异常、结果未知`, `${uncertain} system response was uncertain`))
+                setNotice(parts.join(t('；', '; ')) + t('。请求日志、恢复副本与聊天记录不会随此操作删除；请刷新核对实际状态。', '. Request journals, recovery copies and chat history are not deleted by this action; refresh to verify the actual state.'))
+              } else if (result.count === 0) {
+                setNotice(t('无法定位原图，请刷新后检查该作品。', 'Could not reveal the image. Refresh and inspect it.'))
               }
+              await refresh()
             } catch (error) {
-              setNotice(error?.message === 'platform'
-                ? t('当前系统不支持该图库操作；可继续生成和下载，删除目前仅支持 macOS。', 'This gallery action is unavailable here. Generation and download still work; deletion currently requires macOS.')
-                : trash
-                ? t('未能全部移入废纸篓，请核对图库和废纸篓并检查访问权限。', 'Could not trash all items. Check the gallery, Trash and permissions.')
-                : t('无法定位原图，请检查文件和访问权限。', 'Cannot reveal image. Check file and permissions.'))
+              if (!alive.current || operationSeq !== op) return
+              setNotice(error.code === 'platform'
+                ? t('当前系统不支持该图库操作。', 'This gallery action is unavailable on this platform.')
+                : t('图库操作失败，请刷新并检查状态。', 'Gallery action failed. Refresh and inspect the state.'))
             } finally {
-              if (trash) await refresh()
-              update({ busy: false })
+              if (alive.current && operationSeq === op) update({ busy: false })
             }
           }
 
-          function file(event) {
+          function askDelete(ids) {
+            deleteReturnFocus.current = document.activeElement
+            setPendingDelete(ids)
+          }
+
+          function askPurge() {
+            purgeReturnFocus.current = document.activeElement
+            setPendingPurge(true)
+          }
+
+          async function purgeLogs() {
+            if (state.busy || state.preparing || state.drawing) return
+            const op = ++operationSeq
+            ++version
+            setPendingPurge(false)
+            setNotice('')
+            update({ busy: true, prepared: null, drawing: false })
+            try {
+              const result = await api({ method: 'POST', headers: requestHeaders('purge-local'), body: '{}' })
+              if (!alive.current || operationSeq !== op) return
+              await refresh()
+              if (!alive.current || operationSeq !== op) return
+              const incomplete = result.results.filter(item => ['failed', 'partial'].includes(item.status)).length
+              setNotice(incomplete
+                ? t(
+                  `已清理 ${result.count} 条本地请求日志；另有 ${incomplete} 条删除失败或部分失败，请检查权限后重试。恢复副本、未决、保存失败记录和图库作品均保留。`,
+                  `Removed ${result.count} local request log(s); ${incomplete} deletion(s) failed or were partial—check permissions and retry. Recovery copies, unresolved/save-failed records and gallery works were retained.`
+                )
+                : t(
+                  `已清理 ${result.count} 条已结束的本地请求日志；未决、保存失败、恢复副本和图库作品均保留。`,
+                  `Removed ${result.count} finished local request log(s); unresolved, save-failed, recovery copies and gallery works were retained.`
+                ))
+            } catch (error) {
+              if (!alive.current || operationSeq !== op) return
+              setNotice(t('本地日志清理失败；未决请求记录不会被删除。', 'Local log cleanup failed; unresolved request records were not deleted.'))
+            } finally {
+              if (alive.current && operationSeq === op) update({ busy: false })
+            }
+          }
+
+          async function retrySave(id) {
+            if (state.busy || state.preparing || state.drawing) return
+            const op = ++operationSeq
+            ++version
+            update({ busy: true, requestError: null, requestId: null })
+            setNotice('')
+            try {
+              const repaired = await api({ method: 'POST', headers: requestHeaders('retry-save'), body: JSON.stringify({ id }) })
+              if (!alive.current || operationSeq !== op) return
+              await refresh()
+              if (!alive.current || operationSeq !== op) return
+              const suffix = repaired?.journalUpdated === false
+                ? t(' 请求日志暂未更新，刷新后会按可验证作品核对状态。', ' The request journal could not be updated; status will be derived from the verified item on refresh.')
+                : ''
+              const metadata = repaired?.metadataMissing
+                ? t(' 提示词等元数据已丢失，仅恢复了可验证的图片。', ' Prompt metadata was missing; only the verified image was recovered.')
+                : ''
+              setNotice(t('已恢复保存，没有重新调用 OpenAI。', 'Saved locally without another OpenAI request.') + suffix + metadata)
+            } catch (error) {
+              if (!alive.current || operationSeq !== op) return
+              update({ requestError: error.code || 'save' })
+            } finally {
+              if (alive.current && operationSeq === op) update({ busy: false })
+            }
+          }
+
+          async function chooseFile(event) {
             const input = event.target
-            const selected = input.files[0]
+            const file = input.files[0]
             input.value = ''
-            if (!selected) return
-            if (selected.size > 16 * 1024 * 1024 || !/^image\/(png|jpeg|webp)$/.test(selected.type)) {
-              return update({ error: 'invalid' })
+            if (!file || busy) return
+            const seq = ++uploadSeq.current
+            const previous = latest.current
+            if (previous.prepared) cancelPrepared(previous.prepared)
+            // Any new selection attempt invalidates the old image first. A
+            // failed replacement can therefore never fall back to the previous
+            // file or submit under the old confirmation.
+            update({ ...clearImage, draftError: null, busy: true, preparing: false })
+            if (file.size > MAX_REFERENCE_BYTES) {
+              update({ busy: false, draftError: 'file-size' })
+              return
             }
-            const reader = new FileReader()
-            update({ busy: true })
-            reader.onload = () => update({ ...clear, reference: reader.result, busy: false })
-            reader.onerror = () => update({ error: 'invalid', busy: false })
-            reader.readAsDataURL(selected)
+            if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+              update({ busy: false, draftError: 'file-type' })
+              return
+            }
+            try {
+              const normalized = await normalizeImage(file)
+              if (seq !== uploadSeq.current || !alive.current) return
+              update({
+                busy: false, reference: normalized.dataUrl, referenceName: file.name,
+                referenceHash: normalized.sha256,
+                draftError: null
+              })
+            } catch (error) {
+              if (seq === uploadSeq.current && alive.current) update({ busy: false, draftError: error.code || 'invalid' })
+            }
           }
 
-          function stroke(event) {
-            if (s.busy || !last.current) return
-            const canvas = event.currentTarget
+          function pointOnCanvas(canvas, event) {
             const box = canvas.getBoundingClientRect()
+            return [
+              (event.clientX - box.left) * canvas.width / box.width,
+              (event.clientY - box.top) * canvas.height / box.height
+            ]
+          }
+
+          function drawSegment(point) {
+            const canvas = paint.current
+            if (!canvas) return
             const context = canvas.getContext('2d')
-            const x = (event.clientX - box.left) * canvas.width / box.width
-            const y = (event.clientY - box.top) * canvas.height / box.height
             context.strokeStyle = getComputedStyle(canvas).getPropertyValue('--dsw-alias-brand-primary')
-            context.lineWidth = 32 * canvas.width / box.width
+            const box = canvas.getBoundingClientRect()
+            const screenWidth = box.width || canvas.width
+            context.lineWidth = Math.max(
+              1, Math.min(canvas.width, canvas.height) / 12, 16 * canvas.width / screenWidth
+            )
             context.lineCap = 'round'
             context.beginPath()
-            context.moveTo(...(last.current.length ? last.current : [x + 0.01, y]))
-            context.lineTo(x, y)
+            const from = last.current?.length ? last.current : [point[0] + 0.01, point[1]]
+            context.moveTo(from[0], from[1])
+            context.lineTo(point[0], point[1])
             context.stroke()
-            last.current = [x, y]
+            last.current = point
           }
 
-          function finishStroke() {
-            if (!last.current) return
+          function cancelStroke(canvas) {
+            if (activePointer.current === null) return
+            if (beforeStroke.current) canvas.getContext('2d')?.putImageData(beforeStroke.current, 0, 0)
+            activePointer.current = null
+            beforeStroke.current = null
             last.current = null
-            update({ painted: paint.current.toDataURL() })
+            update({ painted: paintedBefore.current, drawing: false })
+          }
+
+          function pointerDown(event) {
+            if (s.busy || !s.mark || activePointer.current !== null) return
+            if (event.pointerType === 'mouse' && event.button !== 0) return
+            const canvas = event.currentTarget
+            const context = canvas.getContext('2d')
+            if (!context) return
+            activePointer.current = event.pointerId
+            paintedBefore.current = s.painted
+            beforeStroke.current = context.getImageData(0, 0, canvas.width, canvas.height)
+            update({ drawing: true })
+            last.current = null
+            try { canvas.setPointerCapture(event.pointerId) } catch { /* capture is best effort */ }
+            drawSegment(pointOnCanvas(canvas, event))
+            event.preventDefault()
+          }
+
+          function pointerMove(event) {
+            if (activePointer.current !== event.pointerId) return
+            const coalesced = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : []
+            for (const item of (coalesced.length ? coalesced : [event])) {
+              drawSegment(pointOnCanvas(event.currentTarget, item))
+            }
+            event.preventDefault()
+          }
+
+          function pointerUp(event) {
+            if (activePointer.current !== event.pointerId) return
+            // A quick drag can end at a position that never produced a move event.
+            drawSegment(pointOnCanvas(event.currentTarget, event))
+            activePointer.current = null
+            beforeStroke.current = null
+            last.current = null
+            update({
+              painted: paint.current?.toDataURL() || null, drawing: false,
+              ...(s.draftError === 'invalid-mask' ? { draftError: null } : {})
+            })
+            event.preventDefault()
+          }
+
+          function pointerCancel(event) {
+            if (activePointer.current !== event.pointerId) return
+            cancelStroke(event.currentTarget)
+            event.preventDefault()
+          }
+
+          function lostCapture(event) {
+            if (activePointer.current === event.pointerId) cancelStroke(event.currentTarget)
           }
 
           function mask() {
@@ -195,65 +711,277 @@ window.__ModuleLoader__.load({
             context.fillRect(0, 0, target.width, target.height)
             context.globalCompositeOperation = 'destination-out'
             context.drawImage(canvas, 0, 0)
-            return target.toDataURL()
+            return target.toDataURL('image/png')
           }
 
-          async function create() {
-            if (state.busy) return
-            const { prompt, model, size, quality, complexity } = s
-            ++version
-            setPendingGenerate(false)
+          async function prepareRequest() {
+            if (!canGenerate || state.prepared || state.drawing || activePointer.current !== null) return
+            const op = ++operationSeq
+            const draft = draftFromState(state)
+            if (draft.request.source && !draft.request.sourceHash) return
+            const request = { ...draft.request }
+            if (draft.request.mask) request.mask = mask()
+            // Equality is against the visible painted canvas value, not the
+            // derived white/transparent API mask string.
             setNotice('')
-            update({ busy: true, error: null })
+            update({ preparing: true, draftError: null, requestError: null, requestId: null, submittedDraft: null, receiptNotice: '' })
             try {
-              const row = await api({
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-DSH-Image': 'create' },
-                body: JSON.stringify({
-                  prompt, model, size, quality, complexity, confirm: true,
-                  reference: s.reference || undefined,
-                  source: s.edit ? current.id : undefined,
-                  mask: s.mark && s.painted ? mask() : undefined
-                })
-              })
-              update({ ...clear, selected: row.id, items: [row, ...state.items] })
-              setNotice(t('生成完成，已自动保存到本地图库。', 'Generated and saved to your local gallery.'))
+              const grant = await api({ method: 'POST', headers: requestHeaders('prepare'), body: JSON.stringify(request) })
+              if (!alive.current || operationSeq !== op) {
+                cancelPrepared(grant)
+                return
+              }
+              if (!sameDraft(draft, draftFromState(state))) {
+                cancelPrepared(grant)
+                update({ preparing: false, draftError: 'stale' })
+                await refresh()
+                return
+              }
+              update({ preparing: false, prepared: { ...grant, draft }, draftError: null })
             } catch (error) {
-              update({ error: error.message })
-            } finally {
-              update({ busy: false })
+              if (!alive.current || operationSeq !== op) return
+              const code = error.code || 'local'
+              if (['stale', 'stale-source'].includes(code)) {
+                update({ preparing: false, draftError: 'stale' })
+                await refresh()
+              } else if (['invalid-mask', 'mask-base', 'invalid-source'].includes(code)) {
+                update({ preparing: false, draftError: code })
+              } else {
+                update({ preparing: false, requestError: code, requestId: error.requestId || null })
+                await refresh()
+              }
             }
           }
 
-          function prepareGenerate() {
-            if (s.busy || s.configured !== true || !s.prompt.trim() || (s.mark && !s.painted)) return
+          function savedNotice(row, prefix) {
+            let text = prefix
+            if (row.size && row.size !== 'auto' && row.actual_width && row.actual_height) {
+              const wanted = row.size.split('x').map(Number)
+              if (wanted[0] && wanted[1] && (wanted[0] !== row.actual_width || wanted[1] !== row.actual_height)) {
+                text += t(
+                  ` 请求尺寸 ${wanted[0]}×${wanted[1]}，实际输出 ${row.actual_width}×${row.actual_height}；已保留返回的有效图片。`,
+                  ` Requested ${wanted[0]}×${wanted[1]}, actual output ${row.actual_width}×${row.actual_height}; the returned valid image was kept.`
+                )
+              }
+            }
+            return text
+          }
+
+          function applySavedRow(row, prefix) {
+            const existing = state.requests.find(request => request.id === row.id)
+            const savedRequest = existing?.status === 'saved' ? existing : {
+              id: row.id, time: row.time, status: 'saved',
+              operation: row.source ? 'edit' : 'generate', model: row.model ?? null, size: row.size ?? null,
+              error: null, usage: row.usage ?? null,
+              actual_width: row.actual_width ?? null, actual_height: row.actual_height ?? null,
+              trash: null, recoveryAvailable: false, imageAvailable: true, loss: false
+            }
+            update({
+              ...clearDraftFields, prompt: '', selected: row.id,
+              items: [row, ...state.items.filter(item => item.id !== row.id)],
+              requests: [savedRequest, ...state.requests.filter(request => request.id !== row.id)],
+              requestError: null, requestId: null, submittedDraft: null, receiptNotice: ''
+            })
+            setNotice(savedNotice(row, prefix))
+          }
+
+          async function reconcileAfterLostReceipt(authorizationId, op) {
+            let outcome = null
+            try {
+              outcome = await api({ query: { request: authorizationId } })
+            } catch { /* state remains unconfirmed below */ }
+            if (!alive.current || operationSeq !== op) return true
+            await refresh()
+            if (!alive.current || operationSeq !== op) return true
+            if (outcome?.item) {
+              applySavedRow(outcome.item, t(
+                '已向本机服务核对：本次请求已保存为作品，没有重复发送。',
+                'The local host confirmed this request was saved. Nothing was sent twice.'
+              ))
+              return true
+            }
+            if (outcome?.recovery) {
+              update({ ...clearDraftFields, prompt: '', requestError: 'save', requestId: authorizationId, submittedDraft: null, receiptNotice: '' })
+              setNotice(t(
+                '已核对：图片已生成，但本地保存尚未完成。请使用待恢复区域下载或重试本地保存。',
+                'The image was generated, but local saving is incomplete. Download or retry locally in Recovery.'
+              ))
+              return true
+            }
+            if (outcome?.request) {
+              const status = outcome.request.status
+              const code = status === 'saved' ? 'local'
+                : status === 'save_failed' ? 'save'
+                  : status === 'failed' ? (outcome.request.error || 'failed')
+                    : status
+              update({ requestError: code, requestId: authorizationId })
+              return true
+            }
+            // The host has no record for this authorization id. It cannot prove
+            // that a send happened, but the receipt was lost: keep a visible risk.
+            update({ requestError: 'receipt', requestId: authorizationId })
+            return false
+          }
+
+          async function create() {
+            const prepared = state.prepared
+            if (!prepared || state.busy || state.preparing || state.drawing) return
+            if (!sameDraft(draftFromState(state), prepared.draft)) {
+              closePrepared()
+              update({ draftError: 'stale' })
+              return
+            }
+            const op = ++operationSeq
+            ++version
+            const authorizationId = prepared.authorizationId
+            update({
+              busy: true, prepared: null, draftError: null, requestError: null, requestId: authorizationId,
+              submittedDraft: prepared.draft, receiptNotice: ''
+            })
             setNotice('')
-            setPendingGenerate(true)
+            try {
+              const row = await api({
+                method: 'POST', headers: requestHeaders('create'), body: JSON.stringify({ authorizationId }),
+                reconcileId: authorizationId
+              })
+              if (!alive.current || operationSeq !== op) return
+              if (row.saved) {
+                applySavedRow(row, t('生成完成，已自动保存到本地图库。', 'Generated and saved to your local gallery.'))
+              } else {
+                update({ ...clearDraftFields, prompt: '', requestError: 'save', requestId: authorizationId, submittedDraft: null, receiptNotice: '' })
+                await refresh()
+                if (!alive.current || operationSeq !== op) return
+                setNotice(t('图片已生成，但本地记录保存失败。请使用「待恢复」区域下载或重试本地保存；不要重新生成。', 'The image was generated, but local saving failed. Use the recovery section to download or retry local save; do not regenerate.'))
+              }
+            } catch (error) {
+              if (!alive.current || operationSeq !== op) return
+              const code = error.code || 'local'
+              if (['receipt', 'network'].includes(code)) {
+                const reconciled = await reconcileAfterLostReceipt(authorizationId, op)
+                if (!alive.current || operationSeq !== op) return
+                if (!reconciled) {
+                  setNotice(t(
+                    '无法读取完整回执，且本机暂时没有可确认的请求记录；请先刷新核对，不要立即重新生成。',
+                    'The full receipt could not be read and the host has no confirmed record yet; refresh before generating again.'
+                  ))
+                }
+              } else if (code === 'risk-changed') {
+                update({ requestError: 'risk-changed', requestId: error.requestId || null, submittedDraft: null })
+                await refresh()
+                if (!alive.current || operationSeq !== op) return
+                setNotice(t(
+                  '确认期间出现了新的未决请求风险。请重新查看未决请求，再明确开始一次新的确认。',
+                  'A new unresolved-request risk appeared during confirmation. Review it and start a fresh confirmation explicitly.'
+                ))
+              } else if (['stale', 'stale-source'].includes(code)) {
+                update({ draftError: 'stale', requestId: null, submittedDraft: null })
+                await refresh()
+              } else {
+                update({ requestError: code, requestId: error.requestId || null })
+                await refresh()
+              }
+            } finally {
+              if (alive.current && operationSeq === op) update({ busy: false })
+            }
+          }
+
+          function clearDraft() {
+            const prepared = state.prepared
+            cancelPrepared(prepared)
+            update({ ...clearDraftFields, prompt: '', prepared: null })
+          }
+
+          function selectItem(item, event) {
+            setNotice('')
+            const currentState = latest.current
+            if (currentState.multi) {
+              const picked = currentState.picked.includes(item.id)
+                ? currentState.picked.filter(id => id !== item.id) : [...currentState.picked, item.id]
+              update({ picked })
+              return
+            }
+            event.currentTarget.closest('.gptimg')?.scrollTo(0, 0)
+            if (!currentState.reference && currentState.selected === item.id) return
+            if (currentState.prepared) cancelPrepared(currentState.prepared)
+            update({ ...clearImage, draftError: null, selected: item.id, prompt: item.prompt })
           }
 
           const stats = s.items.filter(item => item.usage)
           const sum = key => {
             const values = stats.map(item => item.usage[key]).filter(Number.isFinite)
-            return values.length ? values.reduce((total, value) => total + value, 0).toLocaleString() : '—'
+            return values.length
+              ? t(
+                `${values.reduce((total, value) => total + value, 0).toLocaleString()}（${values.length} 张）`,
+                `${values.reduce((total, value) => total + value, 0).toLocaleString()} (${values.length} ${values.length === 1 ? 'image' : 'images'})`
+              )
+              : t('—（0 张）', '— (0 images)')
           }
+          const unresolved = s.requests.filter(request => request.status === 'unknown' || request.status === 'in_flight')
+          const requestHistory = s.requests.filter(request => ['failed', 'save_failed'].includes(request.status) || request.trash === 'uncertain' || request.loss)
+          const journalIssues = s.journalIssues ?? []
           const errors = {
             credential: t('请先在 DSH 中配置 OPENAI_API_KEY。', 'Configure OPENAI_API_KEY in DSH first.'),
-            invalid: t('请检查提示词和参考图（PNG、JPEG、WebP，最大 16 MB）。', 'Check prompt and reference (PNG, JPEG or WebP, up to 16 MB).'),
-            local: t('无法读取本机图库或凭据，请检查访问权限。', 'Check local gallery and credential access.'),
-            save: t('生成已完成，但本机保存失败。', 'Generation completed but local save failed.'),
-            platform: t('当前系统不支持该图库文件操作。', 'File actions are not supported on this platform.'),
-            access: t('请求被拒绝，请刷新后重试。', 'Request was denied. Refresh and try again.')
+            'credential-status': t('无法读取凭据状态；仍可浏览图库，付费操作暂时停用。', 'Credential status is unavailable. Browsing still works; paid actions are disabled.'),
+            invalid: t('文件无法读取或不是有效的 PNG、JPEG、WebP。请重新选择图片。', 'The file could not be read as a valid PNG, JPEG or WebP. Choose an image again.'),
+            'file-size': t('图片文件超过 16 MB，请选择更小的文件。', 'The image file is larger than 16 MB; choose a smaller file.'),
+            'file-type': t('只支持 PNG、JPEG、WebP 图片。', 'Only PNG, JPEG and WebP images are supported.'),
+            decode: t('浏览器无法解码这张图片，文件可能已损坏。', 'The browser could not decode this image; the file may be damaged.'),
+            'image-size': t('图片超过 1600 万像素上限，请先缩小图片。', 'The image exceeds the 16-million-pixel limit; resize it first.'),
+            'png-size': t('图片转为 PNG 后超过 16 MB 上限，请先缩小图片。', 'The PNG-normalized image exceeds the 16 MB limit; resize it first.'),
+            encode: t('浏览器无法把这张图片转为 PNG，请换一张图片。', 'The browser could not convert this image to PNG; try another image.'),
+            'source-unavailable': t('该图库作品已不可用或无法读取，已清除底图；当前文字可以作为新的文生图确认。', 'That gallery work is no longer available or readable; its base was cleared. Your text can be confirmed as a new text generation.'),
+            conflict: t('发现多份内容不同的有效图片，已保留全部版本，不会自动覆盖；请先下载并手动处理。', 'Multiple valid images with different content were found. All are preserved and nothing was overwritten; download and resolve them manually first.'),
+            'metadata-unreadable': t('现有作品记录暂时无法读取，已保留原文件，没有用空元数据覆盖；请稍后刷新重试。', 'The existing metadata cannot be read right now; the original was preserved rather than overwritten with empty data. Refresh and try again later.'),
+            'metadata-invalid': t('作品元数据损坏，且没有可验证的恢复元数据；已保留原文件没有覆盖。', 'The work metadata is damaged and no verified metadata copy is available; the original was preserved.'),
+            local: t('无法读取本机图库或保存数据，请检查访问权限。', 'Check local gallery and storage access.'),
+            save: t('本地保存失败，请使用待恢复区域重试或下载；不要重新生成。', 'Local saving failed. Retry or download from recovery; do not regenerate.'),
+            platform: t('当前系统不支持该图库操作。', 'This gallery action is unavailable on this platform.'),
+            access: t('请求被拒绝，请刷新后重试。', 'Request was denied. Refresh and try again.'),
+            stale: t('底图或确认内容已经变化，请重新选择并点击生成确认。', 'The base image or confirmation changed. Select again and request a new confirmation.'),
+            expired: t('这次确认已过期，请重新点击生成并确认。', 'This confirmation expired. Start a new confirmation.'),
+            busy: t('另一个请求仍在处理中，请等待完成或刷新查看状态。', 'Another request is still in progress. Wait or refresh for its status.'),
+            cancelled: t('请求在发送前已取消，没有产生费用。', 'The request was cancelled before sending.'),
+            journal: t('无法写入本地请求日志，因此没有发送请求。', 'The local request journal could not be written, so nothing was sent.'),
+            'invalid-source': t('图库底图缺失、已损坏或不是 PNG，不能继续编辑。', 'The gallery source is missing, damaged or not a PNG; it cannot be edited.'),
+            'mask-base': t('局部修改需要 PNG 底图。请重新上传参考图，或重新选择图库作品。', 'Masked editing needs a PNG base. Re-upload the reference or choose a gallery work again.'),
+            'invalid-mask': t('蒙版必须是和底图同尺寸、带透明及不透明区域的有效 PNG。', 'The mask must be a valid PNG matching the base image with transparent and opaque areas.'),
+            unknown: t('请求已发送但结果未知，可能已产生费用。请刷新查看请求状态，不要自动重复提交。', 'The request was sent but the result is unknown and may have been billed. Refresh and do not blindly resubmit.'),
+            response: t('上游返回了无法验证的结果，请求可能已计费；请检查待恢复区和请求状态。', 'The upstream returned an unverifiable result. Check recovery and request status; it may have been billed.'),
+            network: t('与本地 DSH 的连接中断，请求结果需要刷新核对。', 'The connection to local DSH was interrupted. Refresh to verify the request state.')
+            , receipt: t('未能读取完整回执；已保留请求编号并向本机核对。请先刷新，不要立即重新生成。', 'The full receipt was lost. The request id is kept and reconciliation was attempted; refresh before generating again.')
+            , 'risk-changed': t('确认期间出现了新的未决请求风险。请先查看未决请求，再明确开始一次新的确认。', 'A new unresolved-request risk appeared during confirmation. Review it and start a fresh confirmation.')
+            , in_flight: t('该请求仍在执行，已阻止重复提交；请稍后刷新查看结果。', 'This request is still in flight, so another submit is blocked. Refresh shortly for its result.')
+            , 'stale-source': t('底图内容已经变化。请等待新预览加载后再准备确认。', 'The base image content changed. Wait for the new preview before preparing a confirmation.')
+            , 'invalid-image': t('图片已损坏或无法验证，不能作为图库作品使用。', 'The image is damaged or cannot be verified as a gallery work.')
           }
-          const errorText = s.error && (errors[s.error] || (/^HTTP \d+$/.test(s.error)
-            ? s.error + ' · ' + t('请检查模型权限、额度及图片参数。', 'Check model access, quota and image settings.')
-            : t('结果未确认，请先检查图库，避免重复计费。', 'Result unknown. Check the gallery before retrying.')))
+          const errorText = (code, requestId) => {
+            if (!code) return ''
+            const base = errors[code] || (/^HTTP \d+$/.test(code)
+              ? code + ' · ' + t('请检查模型权限、额度及参数；如需重发，必须重新确认并可能另行收费。', 'Check model access, quota and settings. Any new attempt needs a new confirmation and may charge again.')
+              : t('操作未完成，请刷新核对状态。', 'The action did not finish. Refresh to inspect the state.'))
+            return requestId ? base + t(`（请求编号 ${requestId}）`, ` (request id ${requestId})`) : base
+          }
+          const draftErrorText = errorText(s.draftError)
+          const requestErrorText = errorText(s.requestError, s.requestId)
+          const systemErrorText = errorText(s.systemError)
           const canTrash = s.capabilities?.trash === true
           const canReveal = s.capabilities?.reveal === true
+          const prepared = s.prepared
+          const preview = prepared?.preview
+          const preparedRisk = prepared?.risk?.unresolved ?? []
+          const confirmRisk = preparedRisk.length > 0 || hasUnknown || unresolved.length > 0
+          const confirmBase = preview
+            ? preview.sourceId
+              ? URL_BASE + '?id=' + preview.sourceId + (preview.sourceHash ? '&hash=' + preview.sourceHash : '')
+              : preview.hasReference && prepared.draft?.request?.reference
+                ? prepared.draft.request.reference : null
+            : null
+          const confirmMask = preview?.hasMask && prepared.draft?.request?.mask ? prepared.draft.request.mask : null
 
           return h('div', { className: 'gptimg' }, h('style', null, css), h('article', null,
             h('div', { className: 'row' },
               h(Icon, { size: 24 }),
-              h('h2', null, title()),
+              h('h2', { ref: pageTitle, tabIndex: -1 }, title()),
               h('span', { className: 'badge' }, 'GPT Image 2.6'),
               btn(t('返回会话', 'Back to chat'), leave, { disabled: false })),
             h('div', { className: 'grid' }, h('div', { className: 'stack' },
@@ -263,135 +991,304 @@ window.__ModuleLoader__.load({
               ]),
               h('label', null, editing ? t('修改说明', 'Edit instructions') : t('画面描述', 'Prompt'),
                 h('textarea', {
-                  value: s.prompt, maxLength: 32000, disabled: s.busy,
+                  value: s.prompt, maxLength: 32000, disabled: busy || !!prepared,
                   onChange: e => update({ prompt: e.target.value }),
                   placeholder: editing
                     ? t('想改哪里？哪些细节需要保留？', 'What should change or stay?')
                     : t('描述主体、构图、光线与风格…', 'Describe the subject, framing, light and style…')
                 })),
               h('div', { className: 'row' },
-                h('input', { type: 'file', hidden: true, ref: upload, accept: 'image/png,image/jpeg,image/webp', onChange: file }),
-                btn(t('＋ 参考图', '＋ Reference'), () => upload.current.click()),
-                image && btn(t('新画布', 'New canvas'), () => update({ ...clear, prompt: '' }))),
+                h('input', {
+                  type: 'file', hidden: true, ref: upload, disabled: busy || !!prepared,
+                  accept: 'image/png,image/jpeg,image/webp', onChange: chooseFile
+                }),
+                btn(t('＋ 参考图', '＋ Reference'), () => upload.current.click(), { disabled: busy || !!prepared }),
+                (image || imageBlocked) && btn(image ? t('新画布', 'New canvas') : t('清空草稿', 'Clear draft'), clearDraft, { disabled: busy || !!prepared })),
               h('div', { className: 'params' },
                 select('size', t('尺寸', 'Size'), [auto, ...['1024x1024', '1536x1024', '1024x1536', '2048x2048'].map(value => [value, value.replace('x', ' × ')])]),
                 select('quality', t('画质', 'Quality'), [...levels, auto]),
                 select('complexity', t('复杂度', 'Complexity'), levels),
                 h('label', null, t('输出', 'Output'), h('select', { disabled: true }, h('option', null, 'PNG')))),
-              btn(s.busy ? t('处理中…', 'Working…') : editing ? t('应用修改', 'Apply edit') : t('生成图片', 'Generate image'),
-                prepareGenerate, {
-                  className: 'primary',
-                  disabled: s.busy || s.configured !== true || !s.prompt.trim() || !!(s.mark && !s.painted)
-                }),
-              s.busy && h('progress', { 'aria-label': t('处理中', 'Working') }),
+                btn(s.preparing ? t('准备确认…', 'Preparing…') : activeBusy ? t('处理中…', 'Working…') : editing ? t('应用修改', 'Apply edit') : t('生成图片', 'Generate image'),
+                prepareRequest, { className: 'primary', disabled: !canGenerate || !!prepared, ref: prepareButton }),
+              activeBusy && h('progress', { 'aria-label': t('处理中', 'Working') }),
               h('small', null, t(
-                '提交后将提示词和所选图片发送至 OpenAI，按 API 用量计费。结果、提示词和用量记录保存在本机。',
-                'Sends your prompt and selected images to OpenAI. API charges apply. Results, prompts and usage records are saved locally.'
+                '点击生成后会先显示确认摘要；只有再次确认才会把提示词和所选图片发送至 OpenAI，并按用量计费。结果、提示词和用量记录保存在本机。',
+                'Generate first shows a confirmation summary. Only after you confirm again are the prompt and selected image sent to OpenAI and billed. Results, prompts and usage are saved locally.'
               )),
               s.configured === false && h('small', { className: 'err' }, errors.credential),
-              errorText && h('small', { className: 'err', role: 'alert' }, errorText)),
+              s.credentialError && h('small', { className: 'err' }, errors['credential-status']),
+              s.credentialError && h('small', null, t('付费入口暂时停用；你仍可浏览已有作品。', 'Paid actions are disabled; existing works remain browsable.')),
+              draftErrorText && h('small', { className: 'err', role: 'alert' }, draftErrorText),
+              requestErrorText && h('small', { className: 'err', role: 'alert' }, requestErrorText),
+              systemErrorText && h('small', { className: 'err', role: 'alert' }, systemErrorText)),
               h('div', { className: 'stack' },
                 h('div', { className: 'stage' }, image
                   ? h('div', { style: { position: 'relative', maxWidth: '100%' } },
                     h('img', {
-                      src: image, ref: picture, alt: t('图片预览', 'Preview'),
-                      onLoad: event => update({
-                        natural: { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight },
-                        painted: null
-                      }),
-                      onError: () => update({ ...clear, error: 'invalid' })
+                      src: image, key: displayKey, ref: picture, alt: t('图片预览', 'Preview'),
+                      onLoad: event => {
+                        const key = displayKey
+                        if (!key) return
+                        const latestState = latest.current
+                        if (sourceKeyFor(latestState) !== key || latestState.loadedKey === key) return
+                        update({
+                          loadedKey: key,
+                          natural: { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight },
+                          mark: false, painted: null, drawing: false,
+                          ...(['stale', 'invalid-source'].includes(latestState.draftError) ? { draftError: null } : {})
+                        })
+                      },
+                      onError: () => {
+                        const key = displayKey
+                        const previous = latest.current
+                        if (!key || sourceKeyFor(previous) !== key) return
+                        if (previous.prepared) cancelPrepared(previous.prepared)
+                        const itemId = key.startsWith('item:') ? key.split(':')[1] : null
+                        update({ ...clearImage, draftError: 'invalid' })
+                        if (itemId) {
+                          refresh().then(() => {
+                            if (!alive.current) return
+                            const nowState = latest.current
+                            if (nowState.selected !== null || nowState.reference || nowState.loadedKey !== null) return
+                            const item = nowState.items.find(entry => entry.id === itemId)
+                            if (item && `item:${item.id}:${item.imageHash}` !== key) {
+                              update({ draftError: 'stale-source' })
+                            } else {
+                              update({ draftError: null, requestError: 'source-unavailable' })
+                            }
+                          })
+                        }
+                      }
                     }),
                     s.mark && s.natural && h('canvas', {
                       ref: paint, width: s.natural.width, height: s.natural.height,
                       tabIndex: 0, role: 'application',
-                      'aria-label': t('局部修改选区画布。使用指针涂抹要修改的区域；无法使用指针时可点击取消选区并整图修改。', 'Edit selection canvas. Paint with a pointer. Keyboard users can cancel the selection and edit the whole image.'),
-                      onKeyDown: e => { if (e.key === 'Escape') update({ mark: false, painted: null }) },
-                      onPointerDown: e => {
-                        e.currentTarget.setPointerCapture(e.pointerId)
-                        last.current = []
-                        stroke(e)
+                      'aria-label': t('局部修改选区画布。仅跟踪当前绘图指针；取消手势会撤销这一笔。无法使用指针时可点击取消选区并整图修改。', 'Edit mask canvas. Only the active pointer draws; cancelling a gesture undoes that stroke. Without a pointer, cancel the selection and edit the whole image.'),
+                      onKeyDown: e => {
+                        if (e.key !== 'Escape') return
+                        if (activePointer.current !== null && paint.current) {
+                          cancelStroke(paint.current)
+                          return
+                        }
+                        update({ mark: false, painted: null })
                       },
-                      onPointerMove: stroke, onPointerUp: finishStroke, onPointerCancel: finishStroke
+                      onPointerDown: pointerDown, onPointerMove: pointerMove, onPointerUp: pointerUp,
+                      onPointerCancel: pointerCancel, onLostPointerCapture: lostCapture
                     }))
                   : h('div', null, h(Icon, { size: 42 }),
                     h('small', null, t('生成图片，或上传参考图开始编辑', 'Generate or add a reference to begin')))),
                 image && h('div', { className: 'row' },
-                  current && h('a', { href: image, download: current.id + '.png' }, t('下载 PNG', 'Download PNG')),
-                  current && !editing && btn(t('继续编辑', 'Continue editing'), () => update({ edit: true, prompt: '' })),
+                  current && !editing && h('a', { href: image, download: current.id + '.png' }, t('下载 PNG', 'Download PNG')),
+                  current && !editing && !s.multi && btn(t('继续编辑', 'Continue editing'), () => update({ edit: true, prompt: '', draftError: null }), { disabled: busy || !!prepared || !previewReady }),
                   editing && btn(s.mark ? t('取消选区', 'Clear selection') : t('局部修改', 'Edit area'), () => {
-                    if (s.natural) update({ mark: !s.mark, painted: null })
-                  }, { disabled: s.busy || (!s.mark && !s.natural) })),
+                    if (s.mark || s.natural) update({
+                      mark: !s.mark, painted: null,
+                      ...(s.draftError === 'invalid-mask' ? { draftError: null } : {})
+                    })
+                  }, { disabled: busy || !!prepared || (!s.mark && !s.natural) })),
                 s.mark && h('small', null, t(
                   '在预览上涂抹要修改的区域，再描述修改内容。也可以取消选区，直接整图修改。',
                   'Paint the area to change, then describe the edit. You can also cancel the selection and edit the whole image.'
                 )),
                 current && h('small', { className: 'meta' },
-                  current.prompt, h('br'),
-                  current.model, ' · ', current.size, ' · ', current.usage?.total_tokens ?? '—', ' tokens', h('br'),
+                  current.prompt || t('（无提示词）', '(No prompt)'), h('br'),
+                  current.model, ' · ', t('请求 ', 'requested '), current.size,
+                  current.actual_width && current.actual_height ? ` · ${t('实际', 'actual ')}${current.actual_width}×${current.actual_height}` : '',
+                  ' · ', current.usage?.total_tokens ?? '—', ' tokens',
+                  current.size !== 'auto' && current.actual_width && current.actual_height &&
+                  current.size !== `${current.actual_width}x${current.actual_height}`
+                    ? h(R.Fragment, null, h('br'), h('span', { className: 'badge' }, t('输出尺寸与请求不同', 'Output size differs from request'))) : null,
+                  h('br'),
                   t('本地图库 · 自动保存', 'Local gallery · auto-saved')))),
-            current && !s.multi && (canReveal || canTrash) && h('div', { className: 'row actions' },
-              canReveal && btn(t('在 Finder 中显示', 'Show in Finder'), () => manage('reveal', [current.id])),
-              canTrash && btn(t('删除当前图片', 'Delete current image'), () => setPendingDelete([current.id]), { className: 'err' })),
+            current && !s.multi && !s.edit && (canReveal || canTrash) && h('div', { className: 'row actions' },
+              canReveal && btn(t('在 Finder 中显示', 'Show in Finder'), () => manage('reveal', [current.id]), { disabled: busy || !!prepared }),
+              canTrash && btn(t('删除当前图片', 'Delete current image'), () => askDelete([current.id]), { className: 'err', disabled: busy || !!prepared })),
+
+            unresolved.length > 0 && h('section', { className: 'section warning', 'aria-label': t('未决请求', 'Unresolved requests') },
+              h('h3', null, t('未决请求', 'Unresolved requests')),
+              h('small', null, t(
+                '这些请求可能已经发送或已经计费。插件不会自动重试；再次生成可能另行收费。请先刷新核对，不要重复点击。',
+                'These requests may have been sent or billed. The plugin never retries automatically; another generation may charge again. Refresh before deciding.'
+              )),
+              h('div', { className: 'issue-list' }, unresolved.map(request => h('div', { className: 'row', key: request.id },
+                h('span', { className: 'badge' }, request.loss ? t('作品文件缺失', 'Work files missing') : request.trash === 'uncertain' ? t('废纸篓结果未知', 'Trash result uncertain') : statusLabel(request.status)),
+                h('small', null, `${request.model || '—'} · ${new Date(request.time).toLocaleString()} · ${request.id}`))))),
+
+            journalIssues.length > 0 && h('section', { className: 'section warning', 'aria-label': t('无法读取的请求日志', 'Unreadable request logs') },
+              h('h3', null, t('部分请求日志暂时无法读取', 'Some request logs cannot be read')),
+              h('small', null, t(
+                '不能据此推断没有未决请求。旧确认已失效；请先刷新核对，暂不要重复提交新的付费请求。',
+                'Do not assume there are no unresolved requests. Old confirmations are invalid; refresh and avoid submitting another paid request until this is checked.'
+              )),
+              h('div', { className: 'issue-list' }, journalIssues.map(issue => h('div', { className: 'row', key: issue.id },
+                h('span', { className: 'badge' }, t('日志无法读取', 'Journal unreadable')),
+                h('small', null, issue.id))))) ,
+
+            requestHistory.length > 0 && h('section', { className: 'section', 'aria-label': t('请求记录', 'Request history') },
+              h('h3', null, t('未完成或已拒绝的请求', 'Rejected or saving-incomplete requests')),
+              h('small', null, t('这些记录来自本机请求日志，刷新后仍会保留；不自动重试。', 'These records come from the local request journal and remain after refresh; they are never retried automatically.')),
+              h('div', { className: 'issue-list' }, requestHistory.map(request => h('div', { className: 'row', key: request.id },
+                h('span', { className: 'badge' }, statusLabel(request.status)),
+                h('small', null, `${request.error || '—'} · ${new Date(request.time).toLocaleString()} · ${request.id}`),
+                request.loss && h('small', { className: 'err' }, t(
+                  '图片曾生成，但当前磁盘和内存中均没有可验证原件，无法本地恢复；重新生成会再次收费。',
+                  'The image was generated, but no verifiable original remains on disk or in memory; local recovery is impossible and regenerating may charge again.'
+                )),
+                request.trash === 'uncertain' && h('small', { className: 'err' }, t(
+                  '系统废纸篓已移动目录但回执丢失，无法确认最终位置。请刷新并检查图库与废纸篓，不要当作成功或失败直接重试。',
+                  'The system moved the directory to Trash but its reply was lost, so the final location is uncertain. Refresh and inspect the gallery/Trash; do not treat it as success or failure.'
+                )))))),
+
+            s.recoveries.length > 0 && h('section', { className: 'section warning', 'aria-label': t('待恢复图片', 'Recovery') },
+              h('h3', null, t('待恢复的已生成图片', 'Generated images awaiting local recovery')),
+              h('small', null, t('图片已经生成；请下载或仅重试本地保存。重试不会再次调用 OpenAI。', 'The image was already generated. Download it or retry only the local save; retrying sends no OpenAI request.')),
+              s.recoveries.map(recovery => h('div', { className: 'recovery', key: recovery.id },
+                h('img', { src: URL_BASE + '?recovery=' + recovery.id, alt: t('待恢复图片预览', 'Recovery preview') }),
+                h('div', { className: 'stack', style: { gap: 6 } },
+                  h('small', null, recovery.prompt || t('（无提示词）', '(No prompt)')),
+                  h('small', null, `${recovery.model || '—'} · ${new Date(recovery.time).toLocaleString()}`),
+                  recovery.conflict && h('small', { className: 'err' }, t(
+                    '发现多份内容不同的有效图片。已保留全部版本，不会自动覆盖或删除；请分别下载并手动保留需要的版本后再处理。',
+                    'Multiple valid images with different content were found. All versions are preserved and nothing is overwritten or deleted automatically; download and keep the version you need before resolving them manually.'
+                  )),
+                  recovery.metadataUnreadable && h('small', { className: 'err' }, t(
+                    '现有作品记录暂时无法读取，重试已暂停以避免覆盖原提示词和用量；请稍后刷新再试。',
+                    'The existing work metadata cannot be read right now; retry is paused so the original prompt/usage is not overwritten. Refresh and try again later.'
+                  )),
+                  recovery.metadataMissing && h('small', { className: 'err' }, t('提示词等元数据丢失；图片本身仍已验证，可下载并安全恢复。', 'Prompt metadata is missing; the image itself is verified and can still be downloaded and safely recovered.')),
+                  recovery.ephemeral && h('small', { className: 'err' }, t('仅保存在当前进程内存，请立即下载。', 'Only in memory for this process; download now.')),
+                  recovery.conflict && recovery.variants?.length > 0 && h('div', { className: 'row' },
+                    ...recovery.variants.map(variant => h('a', {
+                      key: variant.source + ':' + variant.hash,
+                      href: URL_BASE + '?recovery=' + recovery.id + '&hash=' + variant.hash,
+                      download: recovery.id + '-' + variant.source + '.png'
+                    }, `${t('下载', 'Download')} ${variant.source} · ${variant.hash.slice(0, 8)}`))),
+                  h('div', { className: 'row' },
+                    h('a', { href: URL_BASE + '?recovery=' + recovery.id, download: recovery.id + '.png' }, t('下载 PNG', 'Download PNG')),
+                    btn(t('重试本地保存', 'Retry local save'), () => retrySave(recovery.id), { disabled: busy || recovery.conflict || recovery.metadataUnreadable, className: 'primary' })))))),
+
+            s.issues.length > 0 && h('section', { className: 'section warning', 'aria-label': t('图库问题', 'Gallery issues') },
+              h('h3', null, t('需要清理的图库条目', 'Gallery entries needing attention')),
+              h('small', null, t('这些条目不会被当作完整作品；统计只包含可正常读取的图片。', 'These entries are not counted as complete works; totals include only readable complete images.')),
+              h('div', { className: 'issue-list' }, s.issues.map(issue => h('div', { className: 'row', key: issue.id },
+                h('span', { className: 'badge' }, issueLabel(issue.status)),
+                h('small', null, issue.prompt || issue.id.slice(0, 8)),
+                issue.recoverable && h('small', null, t('有可用图片：可在上方待恢复区下载或恢复，不必删除。', 'A valid image exists: download or recover it above instead of deleting.')),
+                canTrash && btn(t('清理', 'Clean up'), () => askDelete([issue.id]), { className: 'err', disabled: busy || !!prepared }))))),
+
             h('div', { className: 'row' },
               h('h3', null, t('历史图库', 'Gallery'), ' · ', s.items.length),
-              btn(t('刷新', 'Refresh'), () => { setNotice(''); refresh() }),
+              btn(t('刷新', 'Refresh'), () => { setNotice(''); refresh() }, { disabled: busy }),
+              s.requests.some(request => ['saved', 'failed', 'cancelled'].includes(request.status)) &&
+              btn(t('清理已结束日志', 'Clear finished logs'), askPurge, { disabled: busy || !!prepared }),
               canTrash && (s.items.length > 0 || s.multi) && btn(
                 s.multi ? t('退出多选', 'Done') : t('多选', 'Select'),
-                () => { setNotice(''); update({ multi: !s.multi, picked: [] }) }),
+                () => { setNotice(''); update({ multi: !s.multi, picked: [] }) }, { disabled: busy || !!prepared }),
               s.multi && btn(t('删除所选', 'Delete selected') + ' (' + s.picked.length + ')',
-                () => setPendingDelete(s.picked), { disabled: s.busy || !s.picked.length, className: 'err' }),
+                () => askDelete(s.picked), { disabled: busy || !s.picked.length || !!prepared, className: 'err' }),
               canTrash && !s.multi && s.items.length > 0 && btn(t('清空图库', 'Clear gallery'),
-                () => setPendingDelete(s.items.map(item => item.id)), { className: 'err' })),
+                () => askDelete(s.items.map(item => item.id)), { disabled: busy || !!prepared, className: 'err' })),
             s.items.length > 0 && !canTrash && h('small', null, t(
-              '当前系统仅支持生成与下载；图库删除和 Finder 定位目前仅支持 macOS。',
-              'Generation and download work here. Gallery deletion and Finder reveal currently require macOS.'
+              '当前系统预计可以生成和下载，但尚未实机验证；图库删除和 Finder 定位仅支持 macOS。',
+              'Generation and download are expected here but not verified on this OS; gallery deletion and Finder reveal currently require macOS.'
             )),
-            pendingDelete && h('dialog', {
+            h('dialog', {
               ref: deleteDialog, onCancel: () => setPendingDelete(null),
+              onClose: () => {
+                const target = deleteReturnFocus.current
+                deleteReturnFocus.current = null
+                restoreFocus(target)
+              },
               'aria-labelledby': 'gptimg-delete-title'
-            },
-              h('h3', { id: 'gptimg-delete-title' }, t(`将 ${pendingDelete.length} 张图片移入废纸篓？`, `Move ${pendingDelete.length} images to Trash?`)),
+            }, pendingDelete && h(R.Fragment, null,
+              h('h3', { id: 'gptimg-delete-title' }, t(
+                `将 ${pendingDelete.length} 个条目移入废纸篓？`,
+                `Move ${pendingDelete.length} ${pendingDelete.length === 1 ? 'entry' : 'entries'} to Trash?`
+              )),
               h('p', null, t(
-                '原图及对应的提示词、用量记录将一起移走。聊天记录不变。可在 Mac 废纸篓中恢复。',
-                'Images, prompts and usage records will move together. Chat history stays. Restore from Mac Trash.'
+                '只会处理本次确认时选中的条目。图库中的 PNG 与作品元数据 JSON 会一起移入 Mac 废纸篓；本地请求日志（含提示词）、待恢复副本、临时文件与聊天记录不会因此删除。未决请求证据永远不会被此操作清理。需要彻底清理已结束的本地请求日志时，请使用单独的清理入口。',
+                'Only the entries selected for this confirmation are handled. The gallery PNG and work metadata JSON move to Mac Trash together. Local request journals (which contain prompts), recovery copies, temporary files and chat history are not removed by this action. Evidence for unresolved requests is never cleared here. Use the separate local-log cleanup for finished request records.'
               )),
               h('div', { className: 'row' },
-                btn(t('取消', 'Cancel'), () => setPendingDelete(null), { autoFocus: true }),
-                btn(t('确认移入废纸篓', 'Move to Trash'), () => manage('trash', pendingDelete), { className: 'err' }))),
-            pendingGenerate && h('dialog', {
-              ref: generateDialog, onCancel: () => setPendingGenerate(false),
-              'aria-labelledby': 'gptimg-generate-title'
-            },
-              h('h3', { id: 'gptimg-generate-title' }, editing ? t('确认提交付费修改？', 'Submit this paid edit?') : t('确认生成这张图片？', 'Generate this image?')),
+                btn(t('取消', 'Cancel'), () => setPendingDelete(null), { autoFocus: true, disabled: false }),
+                btn(t('确认移入废纸篓', 'Move to Trash'), () => manage('trash', pendingDelete), { className: 'err', disabled: busy })))),
+
+            h('dialog', {
+              ref: purgeDialog, onCancel: () => setPendingPurge(false),
+              onClose: () => {
+                const target = purgeReturnFocus.current
+                purgeReturnFocus.current = null
+                restoreFocus(target)
+              },
+              'aria-labelledby': 'gptimg-purge-title'
+            }, pendingPurge && h(R.Fragment, null,
+              h('h3', { id: 'gptimg-purge-title' }, t('清理已结束的本地请求日志？', 'Clear finished local request logs?')),
               h('p', null, t(
-                '将把提示词和所选图片发送给 OpenAI。请确认当前 API 账户可受理 GPT Image 2.6 调用，费用按实际用量由 OpenAI 收取。',
-                'Your prompt and selected images will be sent to OpenAI. GPT Image 2.6 access and API charges depend on your OpenAI account.'
+                '只会移除已保存且对应图库作品仍完整的请求日志，已移入废纸篓且确认移动成功的作品所对应的已结束请求日志，以及已拒绝或未发送且没有可用图片的请求日志。图库 PNG/JSON 与恢复副本保持不变；未知、进行中、保存失败、待恢复副本、未决证据和聊天记录永远不会在这里删除。此操作不可撤销。',
+                'Only request logs for saved works whose gallery item is complete, finished request logs for works whose confirmed move to Trash succeeded, and rejected/not-sent requests with no valid image are removed. Gallery PNG/JSON and recovery copies stay. Unknown, in-flight, save-failed, unresolved evidence, recovery copies and chat history are never deleted here. This cannot be undone.'
               )),
-              h('div', { className: 'row' }, h('small', null, `${modelLabel} · ${s.quality} · ${s.complexity} · ${s.size}`)),
-              h('div', { className: 'row', style: { marginTop: 18 } },
-                btn(t('取消', 'Cancel'), () => setPendingGenerate(false), { autoFocus: true }),
-                btn(t('确认生成（付费）', 'Confirm paid generation'), create, { className: 'primary' }))),
-            h('div', { role: 'status', className: 'notice' }, notice),
-            h('small', null, t('当前图库 Token 合计（仅现存作品，删除后相应减少，不代表账单）', 'Tokens across this gallery only (deleted works are excluded; not a bill)'),
-              ' · ', stats.length, '/', s.items.length, ' · ',
-              t('输入', 'Input'), ' ', sum('input_tokens'), ' · ',
-              t('输出', 'Output'), ' ', sum('output_tokens'), ' · ',
-              t('总计', 'Total'), ' ', sum('total_tokens'), ' tokens'),
+              h('div', { className: 'row' },
+                btn(t('取消', 'Cancel'), () => setPendingPurge(false), { autoFocus: true, disabled: false }),
+                btn(t('确认清理已结束日志', 'Clear finished logs'), purgeLogs, { className: 'err', disabled: busy })))),
+
+            h('dialog', {
+              ref: generateDialog, onCancel: closePrepared,
+              onClose: () => {
+                restoreFocus(prepareButton.current)
+              },
+              'aria-labelledby': 'gptimg-generate-title'
+            }, preview && h(R.Fragment, null,
+              h('h3', { id: 'gptimg-generate-title' }, t('确认这一次付费请求？', 'Confirm this paid request?')),
+              h('p', null, t(
+                '以下内容是本次将提交的固定快照。只有按下确认才会调用 OpenAI；取消不会发送。',
+                'This is the immutable snapshot that will be submitted. OpenAI is called only after you confirm; cancel sends nothing.'
+              )),
+              confirmBase && h('div', { className: 'confirm-media' },
+                h('div', { className: 'confirm-image' },
+                  h('img', { src: confirmBase, alt: t('即将发送的底图', 'Base image to be sent') }),
+                  confirmMask && h('img', { className: 'mask-overlay', src: confirmMask, alt: t('即将发送的选区示意', 'Mask selection to be sent') })),
+                confirmMask && h('div', { className: 'mask-preview' },
+                  h('img', { src: confirmMask, alt: t('高对比蒙版预览：亮色区域为将要修改的部分', 'High-contrast mask preview: bright areas will be edited') })),
+                confirmMask && h('small', null, t('高对比蒙版预览：亮色区域为将要修改的部分。', 'High-contrast mask preview: bright areas are the region to edit.')),
+                h('small', null, t('底图与选区预览；此图与实际提交的不可变快照绑定。', 'Preview of the base and selection; bound to the immutable snapshot that will be sent.')),
+                preview.sourceHash && h('small', null, 'SHA-256 · ', preview.sourceHash),
+                preview.referenceHash && h('small', null, t('参考图 SHA-256', 'Reference SHA-256'), ' · ', preview.referenceHash),
+                preview.maskHash && h('small', null, t('蒙版 SHA-256', 'Mask SHA-256'), ' · ', preview.maskHash)),
+              h('div', { className: 'preview-meta' },
+                h('small', null, t('操作', 'Operation'), t('：', ': '), preview.mode === 'generate' ? t('文生图', 'Generate') : preview.mode === 'mask-edit' ? t('局部编辑（包含透明蒙版）', 'Masked edit (transparent mask included)') : t('整图编辑（不包含蒙版）', 'Whole-image edit (no mask)')),
+                h('small', null, t('底图', 'Base'), t('：', ': '), preview.sourceId ? t('图库作品 ', 'Gallery ') + preview.sourceId.slice(0, 8) : preview.hasReference ? t('上传的参考图（已转为 PNG）', 'Uploaded reference (normalized to PNG)') : t('无底图', 'None')),
+                preview.width && h('small', null, t('底图尺寸', 'Base size'), t('：', ': '), `${preview.width} × ${preview.height}`),
+                h('small', null, t('模型与参数', 'Model and parameters'), t('：', ': '), `${modelLabel(preview.model)} · ${preview.quality} · ${preview.complexity} · ${preview.size}`),
+                h('small', null, t('提示词', 'Prompt'), t('：', ': '), preview.prompt)),
+              confirmRisk && h('p', { className: 'err' }, t(
+                `本确认创建时已有或当前出现了未决请求（${[...new Set([...preparedRisk, ...unresolved.map(item => item.id)])].join('、') || '见未决列表'}），可能已经扣费。实际提交时会再次核对本机最新状态；如风险变化，旧确认会失效并要求重新确认。继续可能产生另一笔费用。`,
+                `Unresolved requests existed when this confirmation was prepared or are visible now (${[...new Set([...preparedRisk, ...unresolved.map(item => item.id)])].join(', ') || 'see the unresolved list'}); they may already be billed. The host rechecks the latest state again before sending; if risk changed, this confirmation is rejected and must be renewed. Confirming may create another charge.`
+              )),
+              h('p', null, t(
+                '将把此快照发送给 OpenAI，费用按实际用量由 OpenAI 收取。若结果未知或连接中断，插件不会自动重试；请先刷新核对。',
+                'This snapshot will be sent to OpenAI and billed by usage. If the result is unknown or interrupted, the plugin will not retry automatically; refresh first.'
+              )),
+              h('div', { className: 'row' },
+                btn(t('取消', 'Cancel'), closePrepared, { autoFocus: true, disabled: false }),
+                btn(confirmRisk ? t('仍然确认（可能再次收费）', 'Confirm anyway (may charge again)') : t('确认生成（付费）', 'Confirm paid generation'),
+                  create, { disabled: busy || !sameDraft(draftFromState(s), prepared.draft), className: 'primary' })))),
+
+            h('div', { role: 'status', className: 'notice' }, notice || s.receiptNotice),
+            h('small', null, t('当前图库 Token 覆盖（仅完整现存作品，删除后相应减少，不代表账单）', 'Token coverage for this gallery only (complete works; deleted items excluded; not a bill)'),
+              ' · ', t('有回报', 'With usage'), ' ', `${stats.length}/${s.items.length}`,
+              ' · ', t('输入', 'Input'), ' ', sum('input_tokens'),
+              ' · ', t('输出', 'Output'), ' ', sum('output_tokens'),
+              ' · ', t('总计', 'Total'), ' ', sum('total_tokens'), ' tokens'),
             h('div', { className: 'gallery' }, s.items.map(item => {
-              const picked = s.picked.includes(item.id)
-              return btn(h(R.Fragment, null,
-                h('img', { src: URL_BASE + '?id=' + item.id, loading: 'lazy', alt: item.prompt }),
-                h('small', null, s.multi ? (picked ? '☑ ' : '☐ ') : '', item.prompt)), event => {
-                setNotice('')
-                if (s.multi) {
-                  return update({ picked: picked ? s.picked.filter(id => id !== item.id) : [...s.picked, item.id] })
-                }
-                event.currentTarget.closest('.gptimg')?.scrollTo(0, 0)
-                update({ ...clear, selected: item.id, prompt: item.prompt })
-              }, {
+                const picked = s.picked.includes(item.id)
+                return btn(h(R.Fragment, null,
+                h('img', { src: URL_BASE + '?id=' + item.id + (item.imageHash ? '&hash=' + item.imageHash : ''), loading: 'lazy', alt: item.prompt || t('图库图片', 'Gallery image') }),
+                h('small', null, s.multi ? (picked ? '☑ ' : '☐ ') : '', item.prompt || t('（无提示词）', '(No prompt)'))), event => selectItem(item, event), {
                 key: item.id,
-                title: new Date(item.time).toLocaleString() + ' · ' + item.prompt,
-                'aria-pressed': s.multi ? picked : item.id === s.selected
+                title: new Date(item.time).toLocaleString() + ' · ' + (item.prompt || ''),
+                'aria-pressed': s.multi ? picked : item.id === s.selected,
+                disabled: busy || !!prepared
               })
             }))
           ))
