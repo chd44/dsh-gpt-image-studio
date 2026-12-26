@@ -128,7 +128,11 @@ test('gallery reads only known metadata fields and refuses symlinked image files
   }), { mode: 0o600 })
   await writeFile(join(dir, id + '.png'), Buffer.from(PNG, 'base64'), { mode: 0o600 })
   await writeFile(join(dir, other + '.json'), JSON.stringify({ id: 'not-matching' }))
-  const s = studio(creds, dir)
+  const s = studio(creds, dir, undefined, {
+    capabilities: { trash: true, reveal: true },
+    trash: async () => assert.fail('symlinked files must fail before trash'),
+    reveal: async () => assert.fail('symlinked files must fail before reveal')
+  })
   const listed = await s.list()
   assert.equal(listed.length, 1)
   assert.equal(listed[0].path, undefined)
