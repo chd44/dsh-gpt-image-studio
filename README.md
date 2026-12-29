@@ -20,6 +20,8 @@ GPT Image Studio adds two interfaces to [DeepSeek Harness](https://github.com/de
 
 **[Beta 5.1](https://github.com/chd44/dsh-gpt-image-studio/releases/tag/v0.1.0-beta.5.1)** · [Installation package](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.5.1/dsh-gpt-image-studio-0.1.0-beta.5.1.tgz) · [Installation guide](#installation-from-github)
 
+⭐ If you’ve made something you love with GPT Image Studio, consider [giving the project a star on GitHub](https://github.com/chd44/dsh-gpt-image-studio).
+
 The sidebar and chat share one active image provider. If saving a new key fails, enter the key again before saving. Chat checks the selected credential before requesting paid approval. If it is missing or unreadable, open **API provider → Manage**.
 
 Default OpenAI uses the existing DSH `OPENAI_API_KEY`. No developer-operated relay or analytics.

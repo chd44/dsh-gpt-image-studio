@@ -20,6 +20,8 @@ GPT Image Studio 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-
 
 **[Beta 5.1](https://github.com/chd44/dsh-gpt-image-studio/releases/tag/v0.1.0-beta.5.1)** · [直接安装包](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.5.1/dsh-gpt-image-studio-0.1.0-beta.5.1.tgz) · [安装步骤](#从-github-安装)
 
+⭐ 如果你用光绘画出了喜欢的图，欢迎[在 GitHub 上点个 Star](https://github.com/chd44/dsh-gpt-image-studio)，谢谢支持！
+
 侧栏和聊天共用当前图片服务。保存新密钥失败时，工作台会清空输入框并提示重填。若密钥缺失或状态无法确认，聊天会在申请付费前停下，并提示到「API 服务商 → 管理」检查。
 
 ## API 服务商
