@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
-  studio, CHOICES, ROUTE, KEY_REF, TOOL_NAME, MAX_PROMPT, MAX_BODY_BYTES,
+  studio, CHOICES, ROUTE, TOOL_NAME, MAX_PROMPT, MAX_BODY_BYTES,
   check, errorCode, toolResult, StudioError
 } from './src/studio.js'
 
@@ -13,7 +13,7 @@ function galleryDir(env = process.env) {
   return join(homedir(), 'Pictures', 'GPT Image Studio', profile)
 }
 
-const PAID_ACTION_DESCRIPTION = 'Generate or edit exactly one PNG through the paid OpenAI Images API. The host asks the user for a one-time approval for this exact tool call before execution. Never assume approval, never retry, and never instruct the user to bypass approval. If approval is unavailable or declined, use the GPT Image Studio sidebar to confirm a paid request. Requires DSH OPENAI_API_KEY. Omit image inputs for text generation.'
+const PAID_ACTION_DESCRIPTION = 'Generate or edit exactly one PNG through the user-selected, paid Images service. The provider and any custom model are fixed in the sidebar. Omit model for custom providers. The host asks the user for a one-time approval for this exact tool call before execution. Never assume approval, never retry, and never instruct the user to bypass approval. If approval is unavailable or declined, use the GPT Image Studio sidebar to confirm a paid request. Requires the active profile’s DSH credential. Omit image inputs for text generation.'
 
 function approvalReason(preview, risk) {
   const mode = preview.mode === 'generate' ? 'generate an image' : preview.mode === 'mask-edit'
@@ -26,7 +26,7 @@ function approvalReason(preview, risk) {
     preview.maskHash ? `mask sha256 ${preview.maskHash}` : ''
   ].filter(Boolean).join('; ')
   const unresolved = risk?.unresolved?.length ? `; prior unresolved requests: ${risk.unresolved.join(', ')}` : ''
-  return `Paid OpenAI Images request: ${mode}; model ${preview.model}, quality ${preview.quality}, complexity ${preview.complexity}, size ${preview.size}; source: ${source}; reference: ${preview.hasReference ? 'yes' : 'no'}; mask: ${preview.hasMask ? 'yes' : 'no'}; input size: ${inputSize}${hashes ? '; ' + hashes : ''}${unresolved}; prompt: ${preview.prompt}`
+  return `${preview.provider.custom ? 'Paid compatible Images request' : 'Paid OpenAI Images request'}: ${preview.provider.base} (${preview.provider.name}); ${mode}; model ${preview.model}, quality ${preview.quality}${preview.complexity ? ', complexity ' + preview.complexity : ''}, size ${preview.size}; source: ${source}; reference: ${preview.hasReference ? 'yes' : 'no'}; mask: ${preview.hasMask ? 'yes' : 'no'}; input size: ${inputSize}${hashes ? '; ' + hashes : ''}${unresolved}; prompt: ${preview.prompt}`
 }
 
 export function apply(ctx, options = {}) {
@@ -48,9 +48,16 @@ export function apply(ctx, options = {}) {
     }
     let captured
     try {
-      captured = await store.capture(exec.arguments)
+      captured = await store.capture(exec.arguments, { requireCredential: true })
     } catch (error) {
-      return { kind: 'deny', reason: 'GPT Image request did not pass local validation: ' + errorCode(error) }
+      const code = errorCode(error)
+      if (code === 'credential' || code === 'credential-status') {
+        const reason = code === 'credential'
+          ? '当前服务商未配置密钥。The active provider has no API key.'
+          : '无法读取当前服务商的凭据状态。Cannot check the active provider’s credentials.'
+        return { kind: 'deny', reason: reason + ' 请在光绘「API 服务商 → 管理」检查凭据后重试。Check API provider → Manage in Studio. Never paste a key into chat.' }
+      }
+      return { kind: 'deny', reason: 'GPT Image request did not pass local validation: ' + code }
     }
     const preview = captured.preview
     gatedExecutions.add(exec)
@@ -67,8 +74,8 @@ export function apply(ctx, options = {}) {
       ? `已有未决请求：${captured.risk.unresolved.join('、')}；本次批准后若状态发生变化会要求重新确认。`
       : ''
     const displayReason = {
-      en: `Approve one paid GPT Image request? ${reason}. OpenAI will be called once and API charges apply.`,
-      zh: `是否允许这一次付费生图请求？${preview.mode === 'generate' ? '生成新图' : preview.mode === 'mask-edit' ? '用透明蒙版编辑图片' : '编辑图片'}；模型 ${preview.model}，画质 ${preview.quality}，复杂度 ${preview.complexity}，尺寸 ${preview.size}；底图：${sourceZh}；参考图：${preview.hasReference ? '有' : '无'}；蒙版：${preview.hasMask ? '有' : '无'}；输入尺寸：${inputZh}。${hashZh ? hashZh + '。' : ''}${riskZh}完整提示词：${preview.prompt}。将调用一次 OpenAI Images API 并按用量计费。`
+      en: `Approve one paid GPT Image request? ${reason}. The selected provider will be called once and API charges apply.`,
+      zh: `是否允许这一次付费生图请求？接收方 ${preview.provider.base}（${preview.provider.name}）。${preview.mode === 'generate' ? '生成新图' : preview.mode === 'mask-edit' ? '用透明蒙版编辑图片' : '编辑图片'}；模型 ${preview.model}，画质 ${preview.quality}${preview.complexity ? '，复杂度 ' + preview.complexity : ''}，尺寸 ${preview.size}；底图：${sourceZh}；参考图：${preview.hasReference ? '有' : '无'}；蒙版：${preview.hasMask ? '有' : '无'}；输入尺寸：${inputZh}。${hashZh ? hashZh + '。' : ''}${riskZh}完整提示词：${preview.prompt}。将调用一次所选服务的图片 API 并按用量计费。`
     }
     if (prior.kind === 'ask') {
       return {
@@ -155,27 +162,23 @@ export function apply(ctx, options = {}) {
           if (request !== null) {
             return reply(200, await store.requestState(request))
           }
-          let configured = null
-          let credentialError = null
-          try {
-            configured = (await ctx.credentials.describe(KEY_REF))?.configured === true
-          } catch {
-            credentialError = 'credential-status'
-          }
           const state = await store.status()
-          return reply(200, {
-            configured, credentialError, capabilities: store.capabilities(), ...state
-          })
+          let providerState
+          try { providerState = await store.providerStatus() } catch {
+            providerState = { configured: null, credentialError: 'provider-file', providers: null }
+          }
+          return reply(200, { ...providerState, capabilities: store.capabilities(), ...state })
         }
 
         const action = req.headers['x-dsh-image']
         const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()
-        check(req.method === 'POST' && ['prepare', 'create', 'cancel', 'trash', 'reveal', 'retry-save', 'purge-local'].includes(action) && contentType === 'application/json', 'access')
+        check(req.method === 'POST' && ['prepare', 'create', 'cancel', 'trash', 'reveal', 'retry-save', 'purge-local', 'provider', 'probe'].includes(action) && contentType === 'application/json', 'access')
+        const management = action === 'provider' || action === 'probe'
         const chunks = []
         let size = 0
         for await (const chunk of req) {
           size += chunk.length
-          check(size <= MAX_BODY_BYTES)
+          check(size <= (management ? 16384 : MAX_BODY_BYTES))
           chunks.push(chunk)
         }
         let args
@@ -185,7 +188,11 @@ export function apply(ctx, options = {}) {
           check(false)
         }
         let value
-        if (action === 'prepare') value = await store.prepare(args)
+        if (management) value = await store.providerAction(action, args, life.signal)
+        else if (action === 'prepare') {
+          const { providerRevision, ...draft } = args ?? {}
+          value = await store.prepare(draft, providerRevision)
+        }
         else if (action === 'create') {
           check(typeof args?.authorizationId === 'string')
           // Paid requests are not tied to the browser HTTP connection. A

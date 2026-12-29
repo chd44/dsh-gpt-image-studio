@@ -190,9 +190,9 @@ try {
   }
   async function openStudio() {
     await cdp.send('Page.bringToFront')
-    await cdp.waitFor(`[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='AI 绘图')`, 20000)
+    await cdp.waitFor(`[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='光绘 · Beta 5')`, 20000)
     await dismissShellDialogs()
-    await cdp.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')==='AI 绘图');b.click();return true})()`)
+    await cdp.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')==='光绘 · Beta 5');b.click();return true})()`)
     await cdp.waitFor(`!!document.querySelector('.gptimg')`, 10000)
     await sleep(1400)
     await dismissShellDialogs()
@@ -289,6 +289,71 @@ try {
   await openStudio()
   console.log('browser: initial studio loaded')
   await cdp.waitFor(`document.querySelector('.gptimg')?.innerText.includes('历史图库 · 0')`, 10000)
+  // Only the isolated DSH credential store and mock model list are used here.
+  await clickButton('管理')
+  await cdp.waitFor("document.querySelector('.providers[open]')")
+  await clickButton('添加兼容服务', '.gptimg .providers')
+  await cdp.waitFor("document.querySelector('.providers input[name=secret]')")
+  const editService = fields => cdp.eval(`(() => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
+    for (const [key, value] of Object.entries(${JSON.stringify(fields)})) {
+      const input = document.querySelector('.providers input[name=' + key + ']')
+      set.call(input, value)
+      input.dispatchEvent(new Event('input', {bubbles:true}))
+    }
+  })()`)
+  const saveProfile = async () => {
+    await clickButton('保存并切换', '.gptimg .providers')
+    await cdp.waitFor("document.querySelector('.providers .service-note')?.innerText.includes('已同步')")
+  }
+  const verifyRetry = async (errorText, correction) => {
+    await clickButton('保存并切换', '.gptimg .providers')
+    await cdp.waitFor(`document.querySelector('.providers .service-note')?.innerText.includes(${JSON.stringify(errorText)})`)
+    assert.equal(await cdp.eval("document.querySelector('.providers input[name=secret]').value"), '')
+    assert.ok(await cdp.eval("document.querySelector('.providers').innerText.includes('重新输入')"), 'failed key save must ask for re-entry')
+    await editService(correction)
+    // A correction alone must not silently save with a missing or previous key.
+    await clickButton('保存并切换', '.gptimg .providers')
+    await sleep(150)
+    assert.ok(await cdp.eval("!!document.querySelector('.providers form input[name=secret]:invalid')"))
+  }
+  await editService({ name: '离线兼容服务', base: 'studio.test/v1', model: 'paint-v5', secret: 'mock-initial' })
+  await verifyRetry('HTTPS', { base: 'https://studio.test/v1/' })
+  await editService({ secret: 'mock-initial' })
+  await saveProfile()
+  assert.ok(await cdp.eval("document.querySelector('.providers [data-active=true]').innerText.includes('studio.test')"))
+  const ref = () => cdp.eval("document.querySelector('.providers [data-active=true] code').innerText")
+  const firstRef = await ref()
+  await clickButton('编辑', '.gptimg .providers')
+  await editService({ model: 'paint v5', secret: 'mock-provider-5' })
+  await verifyRetry('模型 ID', { model: 'paint-v5' })
+  await editService({ secret: 'mock-provider-5' })
+  await saveProfile()
+  const replacementRef = await ref()
+  assert.notEqual(firstRef, replacementRef)
+  await clickButton('编辑', '.gptimg .providers')
+  await editService({ name: '兼容服务改名' })
+  await saveProfile()
+  assert.equal(await ref(), replacementRef, 'ordinary edits retain the saved key')
+  console.log('browser: new and rotated keys require re-entry after failure; rename preserves key')
+  await clickButton('测试连接', '.gptimg .providers')
+  await cdp.waitFor("document.querySelector('.providers .service-note')?.innerText.includes('已读取模型列表')")
+  await clickButton('关闭', '.gptimg .providers')
+  await clickButton('刷新')
+  await cdp.waitFor("document.querySelector('.gptimg .fixed-model')?.innerText==='paint-v5'")
+  await setPrompt('mock only')
+  await clickPrepare()
+  await cdp.waitFor("document.querySelector('.gptimg dialog[open]')?.innerText.includes('https://studio.test/v1')")
+  assert.ok(await cdp.eval("document.querySelector('.gptimg dialog[open]').innerText.includes('paint-v5')"))
+  await clickButton('取消', '.gptimg dialog[open]')
+  await cdp.eval(`(() => {
+    const menu=document.querySelector('#gptimg-provider')
+    menu.value='official'
+    menu.dispatchEvent(new Event('change',{bubbles:true}))
+  })()`)
+  await cdp.waitFor("document.querySelector('.gptimg .endpoint')?.innerText.includes('api.openai.com') && !document.querySelector('#gptimg-provider').disabled")
+  assert.equal((await requests()).length, 0)
+  console.log('browser: custom credential, model probe, destination preview and switch back passed')
   await setPrompt('browser smoke: coral sunrise')
   // Open/cancel once to verify native dialog close restores focus to the trigger.
   await cdp.eval(`(()=>{const b=[...document.querySelectorAll('.gptimg button')].find(x=>x.innerText.trim()==='生成图片');b.focus();return true})()`)
@@ -377,6 +442,39 @@ try {
   await waitGallery(1)
   console.log('browser: failed replacement and stale source protections passed')
 
+  await waitGallery(1)
+  // Reflow the plugin slot independently of the DSH window and sidebar.
+  const panelLayout = width => cdp.eval(`(() => {
+    const root = document.querySelector('.gptimg')
+    root.style.width = ${JSON.stringify(width)}
+    const box = selector => root.querySelector(selector).getBoundingClientRect()
+    const form = box('.form'), viewer = box('.viewer'), gallery = box('.library')
+    return {
+      fits: root.scrollWidth <= root.clientWidth + 1,
+      rail: gallery.left >= viewer.right && viewer.left >= form.right,
+      below: gallery.top >= viewer.bottom,
+      stacked: viewer.bottom <= form.top && form.bottom <= gallery.top
+    }
+  })()`)
+  assert.ok((await panelLayout('')).rail)
+  const tablet = await panelLayout('820px')
+  assert.ok(tablet.fits && tablet.below && !tablet.stacked)
+  const phone = await panelLayout('375px')
+  assert.ok(phone.fits && phone.stacked)
+  await panelLayout('')
+  await clickButton('查看全部')
+  await cdp.waitFor(`document.querySelector('.gptimg .library [aria-expanded="true"]')`)
+  assert.ok((await panelLayout('')).below)
+  await clickButton('多选')
+  await cdp.eval(`document.querySelector('.gptimg .gallery button').click()`)
+  await cdp.waitFor(`document.querySelector('.gptimg .gallery button[aria-pressed=true] .tick')`)
+  await clickButton('退出多选')
+  await clickButton('收起图库')
+  await cdp.waitFor(`document.querySelector('.gptimg .library [aria-expanded="false"]')`)
+  assert.ok((await panelLayout('')).rail)
+  assert.equal((await requests()).length, 1)
+  console.log('browser: responsive rail, expanded gallery and multi-selection passed')
+
   // Mask canvas: only the active pointer draws, cancellation rolls back, and same-item re-selection keeps dimensions.
   await cdp.eval(`(()=>{const b=document.querySelectorAll('.gptimg .gallery button')[0];b.click();return true})()`)
   await cdp.waitFor(`(()=>{const i=document.querySelector('.gptimg .stage img');return i&&i.naturalWidth===180})()`, 10000)
@@ -385,6 +483,15 @@ try {
   await ensureEditing()
   await clickButton('局部修改')
   await cdp.waitFor(`!!document.querySelector('.gptimg canvas')`, 5000)
+  for (const width of ['375px', '820px', '']) {
+    assert.ok((await panelLayout(width)).fits)
+    assert.ok(await cdp.eval(`(() => {
+      const rect = tag => document.querySelector('.gptimg .stage ' + tag).getBoundingClientRect()
+      const image = rect('img'), mask = rect('canvas')
+      return image.width > 0 && image.height > 0 &&
+        ['x','y','width','height'].every(k => Math.abs(image[k] - mask[k]) < 1)
+    })()`), 'mask must fit the visible image at ' + (width || 'desktop width'))
+  }
   await setPrompt('make the masked area warmer')
   const twoFinger = await cdp.eval(`(()=>{
     const c=document.querySelector('.gptimg canvas'),r=c.getBoundingClientRect();
@@ -969,6 +1076,8 @@ try {
   await cdp.waitFor(`![...document.querySelectorAll('.gptimg dialog')].some(d=>d.open)`, 5000)
   await cdp.eval(`(()=>{document.querySelector('.gptimg .gallery button').click();return true})()`)
   await cdp.waitFor(`(()=>{const i=document.querySelector('.gptimg .stage img');return i&&i.naturalWidth>0})()`, 10000)
+  await cdp.eval(`document.querySelector('.gptimg .meta summary').click()`)
+  await cdp.waitFor(`document.querySelector('.gptimg details[open]')?.innerText.includes('Delete current image')`)
   await cdp.eval(`(()=>{[...document.querySelectorAll('.gptimg button')].find(b=>b.innerText.trim()==='Delete current image').click();return true})()`)
   await cdp.waitFor(`(()=>{const d=document.querySelector('.gptimg dialog[aria-labelledby="gptimg-delete-title"]');return d&&d.open&&d.innerText.includes('Move 1 entry to Trash?')})()`, 5000)
   assert.equal(await cdp.eval(`(()=>{const t=document.querySelector('.gptimg dialog[aria-labelledby="gptimg-delete-title"]').innerText;return t.includes('selected for this confirmation')&&!t.includes('IDs confirmed')})()`), true)

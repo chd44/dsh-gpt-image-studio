@@ -1,1 +1,1 @@
-{"meta":{"title":"光绘 · GPT Image Studio","description":"轻量原生 GPT Image 2.6 工作台：使用自己的 OpenAI API Key，在对话中生图、编辑图片并管理本地图库。按 OpenAI API 用量计费。","detail":"docs/DETAIL.md"}}
+{"meta":{"title":"光绘 · GPT Image Studio","description":"光绘 Beta 5。侧栏和聊天共用 OpenAI 官方或自定义兼容图片服务，每次提交前核对地址与费用。支持参考图、蒙版与本地图库。","detail":"docs/DETAIL.md"}}

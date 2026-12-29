@@ -7,7 +7,7 @@
 **A lightweight, native GPT Image 2.6 workspace for DeepSeek Harness.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.0--beta.4-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.0--beta.5.1-blue.svg)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-macOS-black.svg)](#compatibility)
 [![DSH plugin](https://img.shields.io/badge/DeepSeek%20Harness-plugin-blue.svg)](package.json)
 
@@ -18,15 +18,23 @@ GPT Image Studio adds two interfaces to [DeepSeek Harness](https://github.com/de
 - **Chat generation** through the native `gpt_image_studio_26` tool.
 - **A visual studio** in the left sidebar with text-to-image, reference uploads, whole-image and masked edits, a local gallery and recovery tools.
 
-It calls the official OpenAI Images API directly. It uses the existing DSH `OPENAI_API_KEY`, has no extra runtime npm dependencies, and includes no ads, analytics, developer accounts or relay server.
+**[Beta 5.1](https://github.com/chd44/dsh-gpt-image-studio/releases/tag/v0.1.0-beta.5.1)** · [Installation package](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.5.1/dsh-gpt-image-studio-0.1.0-beta.5.1.tgz) · [Installation guide](#installation-from-github)
 
-> **Beta status:** `0.1.0-beta.4` is available as a [GitHub pre-release](https://github.com/chd44/dsh-gpt-image-studio/releases/tag/v0.1.0-beta.4). Before publication the candidate passed the automated suites, an isolated DSH install and real Chromium browser regression, a native approval-card flow, one real paid Flare text generation and one real paid Flare masked edit (two image API requests total). See [docs/VERIFICATION.md](https://github.com/chd44/dsh-gpt-image-studio/blob/main/docs/VERIFICATION.md) and the limitations below.
+The sidebar and chat share one active image provider. If saving a new key fails, enter the key again before saving. Chat checks the selected credential before requesting paid approval. If it is missing or unreadable, open **API provider → Manage**.
+
+Default OpenAI uses the existing DSH `OPENAI_API_KEY`. No developer-operated relay or analytics.
+
+Use **API provider → Manage → Add compatible service**. Enter a label, trusted HTTPS base URL (e.g. `https://images.example.com/v1`), model ID and a dedicated API key. A bare origin defaults to /v1. Save and switch applies to the sidebar and the Studio chat tool. Check the actual destination before approving. Old approvals expire after changes. New keys go to DSH credentials. Leaving the key blank retains it only for the same URL. Removing profiles does not delete saved credentials.
+
+**Test connection** reads /models with that key, without prompts or images. It cannot verify paid operations. Compatible services must support Bearer authentication, JSON /images/generations or multipart /images/edits (image, mask), and a single PNG in data[0].b64_json. No URL download or native vendor APIs.
+
+> Beta 5.1 was tested using simulated image services. The earlier paid checks cover specific Beta 4 scenarios. See the [verification record](docs/VERIFICATION.md).
 
 ![GPT Image Studio workspace](assets/screenshots/studio-light.png)
 
 <sub>The screenshots are the beta.1 visual baseline and predate the beta.2 through beta.4 safety UI. The immutable confirmation snapshot with image thumbnails, high-contrast mask preview, unresolved-request/history panels, recovery warnings and log-cleanup controls are not shown in these older captures. Demo artwork and usage values are offline samples, not personal images or OpenAI billing data.</sub>
 
-## What is in beta.4
+## Earlier releases
 
 **Changed in beta.4 relative to beta.3**
 
@@ -38,7 +46,7 @@ It calls the official OpenAI Images API directly. It uses the existing DSH `OPEN
 - **Leaving during generation is reconciled.** The request id and submitted draft are captured before sending. Re-entering the workbench checks that id: saved work clears an unchanged old draft with a completion notice and selects the work; a newly written draft is kept; in-flight, unknown or temporarily uncheckable requests show accurate blocked/warning text and never resend automatically. Refresh/focus and the bounded poll recover a saved request after a missing receipt plus failed first status queries. A user may still explicitly confirm the same prompt again for one new paid request.
 - **Cleanup UI matches its scope.** The cleanup dialog now names finished logs of works whose confirmed move to Trash succeeded, in both Chinese and English. A successful save adds its saved request locally so the “Clear finished logs” entry appears immediately after the first image without a manual refresh. The delete dialog says it handles the entries selected for this confirmation instead of claiming it lists ids.
 - **Small usability fixes:** upload errors distinguish file size, unsupported type, browser decode, pixel limit and PNG-normalization size; chat tool descriptions spell out JPEG/WebP and PNG mask/first-image requirements.
-- Node tests are now 61; browser coverage adds in-flight receipt loss polling, preserved edit mode, specific upload errors, mask preview, cleanup/recovery preservation and journal-unreadable risk.
+- Beta 4 included 61 Node tests; browser coverage adds in-flight receipt loss polling, preserved edit mode, specific upload errors, mask preview, cleanup/recovery preservation and journal-unreadable risk.
 
 **Retained from beta.3**
 
@@ -52,7 +60,7 @@ It calls the official OpenAI Images API directly. It uses the existing DSH `OPEN
 
 - **One-time paid approval**
   - Sidebar: **Generate / Apply edit** builds a validated, immutable snapshot and returns a short-lived, one-use authorization. The confirmation dialog shows the exact operation, base image, mask presence, model, parameters and prompt. Only **Confirm paid generation** sends it.
-  - Chat: the host registers a `tools/pre-execute` gate that returns `ask` for every `gpt_image_studio_26` call. DSH's native one-time approval (`allowed-once`) runs before execution; denial, cancellation or unavailable approval sends nothing. A fresh call needs fresh approval.
+  - Chat: the host registers a `tools/pre-execute` gate that returns `ask` after input and credential checks pass. DSH's native one-time approval (`allowed-once`) runs before execution; denial, cancellation or unavailable approval sends nothing. A fresh call needs fresh approval.
   - No `confirm: true` boolean is accepted from the model as proof of consent.
   - At most one paid request can be in flight per gallery. A grant is consumed atomically before any network call. Replays, duplicate clicks and concurrent submits cannot reuse it. There are no automatic retries.
 - **Explicit request states**
@@ -77,66 +85,70 @@ It calls the official OpenAI Images API directly. It uses the existing DSH `OPEN
   - Keys stay in DSH credentials on the host; no key is sent to the client, journal, recovery metadata or tool result.
   - Tool results omit prompt/source text (the prompt is already a tool argument and is visible to the model as conversation input). Gallery API rows omit local paths and unknown fields.
   - File and subdirectory permissions are owned by the user (`0700` directories, `0600` files). Existing gallery roots are tightened when prepared.
-- **Offline-friendly verification**: 61 Node tests, actual `npm pack`/unpack checks, a real Chromium E2E against mock upstream and isolated install/uninstall.
+- **Offline-friendly verification**: 69 Node tests, actual `npm pack`/unpack checks, a real Chromium E2E against mock upstream and isolated install/uninstall.
 
 ## Compatibility
 
 | Item | Status |
 |---|---|
-| DSH runtime | `0.3.0-rc.5`, macOS, tested in isolated `web` profiles |
+| DSH runtime | `0.4.0-rc.1`, macOS, tested in isolated `web` profiles |
 | Node.js | `>=22.19.0`; offline suite run on Node 22.23.2 and 24.22.3 (see verification log) |
 | Text generation | Real Flare low/low 1024×1024 generation succeeded in the Beta 4 release validation on 2026-12-26 (65 input / 824 output / 889 total tokens); beta.1 also had a real Flare smoke test |
 | Editing, masking, Sunburst | Real Flare low/low 1024×1024 masked edit succeeded in the Beta 4 release validation on 2026-12-26 (1127 input / 824 output / 1951 total tokens). The color change succeeded; cup rim/handle shape changed slightly. Sunburst, higher quality and other sizes were not live-tested |
 | Chat approval | Host integration tests cover allow/deny/cancel; a real DSH Web native approval was clicked once by the user (`allowed-once`) and sent exactly one local mock then one real image request. Manual deny/cancel and an Electron-shell click-through were not exercised |
 | Windows / Linux | Generation and download are expected to work but were not tested in a DSH runtime. Trash and Finder reveal are macOS-only and unavailable elsewhere |
-| DSH Desktop profile | Not modified by beta.4 verification; isolated temporary profiles only |
+| DSH Desktop profile | Beta 5.1 loaded locally. Installation and removal tested in isolated Web profiles |
 
 OpenAI organization verification, model entitlement and billing are controlled by OpenAI. Check your account before enabling paid use.
 
 ## Requirements
 
-1. DeepSeek Harness Desktop that can install plugin bundles. `0.3.0-rc.5` is the tested runtime; newer compatible DSH releases may work but are not claimed here.
-2. An OpenAI **API** key with GPT Image 2.6 access and available API credits.
+1. DeepSeek Harness Desktop that can install plugin bundles. `0.4.0-rc.1` is the tested runtime; newer compatible DSH releases may work but are not claimed here.
+2. For official mode, an OpenAI **API** key with GPT Image 2.6 access and available API credits.
 3. Node.js `>=22.19.0` when running the source test suite or a DSH CLI profile.
 
-This plugin uses API billing. A ChatGPT subscription is not an API key. The plugin does not use OAuth logins, custom relays or third-party providers.
+This plugin uses API billing. A ChatGPT subscription is not an API key. A custom provider bills and processes requests under its own terms.
 
 ## Installation from GitHub
 
-Use **DeepSeek Harness 0.3.0-rc.5** or a compatible build. This Beta is distributed through GitHub Releases. No npm account or registry installation is required.
+Use **DeepSeek Harness 0.4.0-rc.1** or a compatible build. This Beta is distributed through GitHub Releases. No npm account or registry installation is required.
 
 ### Desktop
 
 1. Open **Plugins**, click the arrow beside **Add plugin**, then choose **Install third-party plugin**.
-2. Paste the full release URL into the custom source field.
+2. Paste the release URL into the package or address field. Keep npm as the registry.
 
 ```text
-https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/dsh-gpt-image-studio-0.1.0-beta.4.tgz
+https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.5.1/dsh-gpt-image-studio-0.1.0-beta.5.1.tgz
 ```
 
 3. Check the source and version, install and enable the plugin, then open **GPT Image Studio** in the sidebar. Restart if prompted.
 
-For a local installation, [download the plugin ZIP](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/dsh-gpt-image-studio-0.1.0-beta.4.zip), extract it to a permanent folder, and use the absolute path of the folder containing `package.json` in the same dialog. Keep this folder in place. You can check either download against [SHA256SUMS.txt](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/SHA256SUMS.txt).
+For a local installation, [download the plugin ZIP](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.5.1/dsh-gpt-image-studio-0.1.0-beta.5.1.zip), extract it to a permanent folder, and use the absolute path of the folder containing `package.json` in the same dialog. Keep this folder in place. You can check either download against [SHA256SUMS.txt](https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.5.1/SHA256SUMS.txt).
 
 ### CLI · web profile
 
 ```sh
-dsh plugin --profile web add 'https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.4/dsh-gpt-image-studio-0.1.0-beta.4.tgz'
+dsh plugin --profile web add 'https://github.com/chd44/dsh-gpt-image-studio/releases/download/v0.1.0-beta.5.1/dsh-gpt-image-studio-0.1.0-beta.5.1.tgz'
 ```
 
 Restart the web profile if it is running. To uninstall from that profile, run `dsh plugin --profile web remove dsh-gpt-image-studio`. The Desktop profile is app-managed. Use its Plugins page for installation and removal.
 
+## Updating from Beta 4
+
+Wait for pending requests to finish and back up your gallery. If DSH reports a duplicate plugin, uninstall the existing version in that profile and install from the link above. Keep your gallery and credentials. Verify the provider and domain before the next request.
+
 ## Configure the API key
 
-Save an OpenAI API key named `OPENAI_API_KEY` in DSH's credential settings (or provide it through DSH's normal launch environment). The plugin resolves it at request time through the host `ctx.credentials`; it does not read `.env` directly or accept a key from the browser.
+For OpenAI, save an API key named `OPENAI_API_KEY` in DSH's credential settings (or provide it through DSH's normal launch environment). The plugin resolves it at request time through the host `ctx.credentials`; it does not read `.env` directly or return keys to the browser. New custom keys are submitted via the password field to the local DSH host.
 
 Never commit a real key or paste it into an issue.
 
 ## Using the sidebar
 
-1. Open **AI 绘图 / GPT Image Studio** in the left sidebar.
+1. Open **光绘 · Beta 5 / GPT Image Studio** in the left sidebar.
 2. Enter a prompt, select model/parameters, optionally upload a PNG/JPEG/WebP reference.
-3. Click **Generate image** (or **Apply edit**). No OpenAI call happens yet: the plugin validates the draft and displays a frozen confirmation dialog.
+3. Click **Generate image** (or **Apply edit**). The plugin validates the draft and displays a frozen confirmation dialog before contacting the image provider.
 4. Check the operation, base image/mask status, parameters and prompt. Click **Confirm paid generation** to send exactly once; **Cancel** sends nothing.
 5. For edits, choose a gallery work and **Continue editing**, or upload a reference. Use **Edit area** to paint a mask. Re-selecting the same thumbnail preserves the loaded dimensions; a multi-pointer gesture only draws with the first active pointer and Pointer Cancel rolls back that stroke.
 6. If a request returns an unknown result, a persistent **Unresolved requests** panel shows its id and warns that another submit may charge again. Refresh/re-entering does not hide it. If a selection was cleared, you must choose local or whole-image editing again; no silent mode conversion occurs.
@@ -169,16 +181,16 @@ The displayed token coverage reports each field's own sample count; missing valu
 
 ## Privacy
 
-Read [PRIVACY.md](PRIVACY.md). In short: prompts, selected source/reference images and masks are sent directly to OpenAI only after confirmation; local metadata, request journal and recovery files stay in the user's Pictures folder; no telemetry or third-party endpoint is used. As with any tool call, chat tool arguments (including the full prompt and image data URLs the user supplies) are part of the chat context visible to the model. Local gallery selection by `source` is read by the host; the image bytes are sent to OpenAI when that confirmed edit is executed.
+Read [PRIVACY.md](PRIVACY.md). In short: prompts, selected source/reference images and masks are sent to the selected provider only after confirmation; local metadata, request journal and recovery files stay in the user's Pictures folder; no telemetry is used. As with any tool call, chat tool arguments (including the full prompt and image data URLs the user supplies) are part of the chat context visible to the model. Local gallery selection by `source` is read by the host; the image bytes are sent to the selected service when that confirmed edit is executed.
 
 ## Beta limitations and unverified items
 
 - If the connection drops, refresh and check the gallery before submitting again. A second confirmation can incur another charge. After leaving a masked edit, recheck the selection and redraw it if necessary. When using multiple windows, check the request history if you see a receipt warning.
 
 - The Beta 4 real-environment validation used only `gpt-image-2.6-flare`, `low` quality, `low` complexity and `1024x1024`: one text generation and one masked edit, two paid image API requests total. Sunburst, other quality/size combinations, reference uploads, multi-turn edits and paid network-failure paths were not exercised live. API-reported usage was 889 tokens for generation and 1951 for the edit; billing itself was not independently verified. Estimates use [OpenAI's published token rates](https://developers.openai.com/api/docs/pricing) and are not invoices.
-- Chat approval: the native pre-execute gate and allow/deny/cancel behavior are covered by host tests. A real DSH Web native approval was clicked by the user (`allowed-once`) and sent exactly one image request. Manual deny/cancel clicks and an Electron Desktop-shell approval click-through were not exercised; the free approval exercise used a local mock upstream and still consumed DeepSeek chat tokens.
+- Chat approval: the native pre-execute gate and allow/deny/cancel behavior are covered by host tests. In Beta 4, a real DSH Web native approval was clicked by the user (`allowed-once`) and sent exactly one image request. Manual deny/cancel clicks and an Electron Desktop-shell approval click-through were not exercised; the free approval exercise used a local mock upstream and still consumed DeepSeek chat tokens.
 - Windows/Linux behavior is untested in a DSH runtime. macOS trash/Finder are tested offline and the macOS system call was exercised only on temporary files.
-- No pagination/thumbnail cache, batch generation, GIF/SVG output, custom Base URL, relay or third-party provider.
+- No pagination/thumbnail cache, batch generation, GIF/SVG output or other native vendor APIs.
 - PNG validation decodes non-interlaced and Adam7 interlaced pixels and validates palettes. Interlaced references are accepted; local masks must still be 8-bit RGBA/gray-alpha, non-interlaced and contain both transparent and opaque pixels.
 - The masked-edit format/dimension requirements follow OpenAI's documented guidance; the paid API response to every combination was not tested in beta.4. The real low-quality edit changed the orange mug to green but slightly changed the cup rim/handle and table reflections.
 - Single-gallery single-flight is in-process. Multiple DSH processes writing the same gallery concurrently are not coordinated beyond each process's in-memory safety. Trash staging recovery is best effort.

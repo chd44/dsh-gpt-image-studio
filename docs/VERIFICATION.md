@@ -1,4 +1,15 @@
-# Verification — 0.1.0-beta.4 public Beta
+# Verification
+
+## 0.1.0-beta.5.1 · GitHub pre-release
+
+- On macOS with DSH 0.4.0-rc.1, the offline suite passed 69/69 on Node 22.23.2 and 24.22.3. The distribution contains 24 files, including `src/providers.js`.
+- The isolated DSH browser run used mock responses for the model list and Images API. It covered provider setup, key re-entry, retaining a key on rename, confirmation, generation, masked edits and recovery.
+- Separate tests exercised invalid profile data, credential-store and settings-file failures, missing or unreadable credentials, a provider switch during approval and a failed key lookup at dispatch. Mock receivers checked the selected endpoint and key. Only the local host received the synthetic keys.
+- No live provider or paid image request was used for this release. A model-list response alone does not verify image access. The manual approval and live API results below describe the earlier Beta 4 run only.
+
+---
+
+## Archive · 0.1.0-beta.4 public Beta
 
 This is the public verification summary for GPT Image Studio `0.1.0-beta.4`. It records reproducible automated checks and the limited real-service validation performed for the Beta. It is not a stable-release certification or an OpenAI endorsement.
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0-beta.5.1] — GitHub pre-release
+
+- First public build with a shared provider selector, dedicated credentials, destination previews and a redesigned canvas and gallery. See the Beta 5 entry below for the original feature set.
+
+- A failed save with a newly entered key now requires re-entry. Ordinary profile edits can still keep the existing key.
+- Chat checks the selected credential status before asking for paid approval. Sending still requires the actual credential and a valid one-time approval.
+
+## [0.1.0-beta.5] — local preview
+
+- Added shared Images profiles with a DSH-managed key per destination, explicit model-list checks and an unchanged default OpenAI profile.
+- Both approval surfaces show the destination and effective model. Profile changes invalidate pending approvals.
+- Updated the responsive canvas, gallery rail, image management and contrast mask preview. No gallery migration.
+
 ## [0.1.0-beta.4] — public Beta
 
 - **Cleanup scope:** clearing finished request logs now deletes only journal files. Recovery PNG/metadata and temporary files remain untouched; failed/partial journal deletion is reported accurately and the UI says so.

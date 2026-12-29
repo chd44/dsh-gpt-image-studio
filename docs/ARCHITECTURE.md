@@ -5,23 +5,27 @@
 `dsh-gpt-image-studio` is a native DeepSeek Harness bundle with no runtime dependencies and no build step:
 
 - `index.js` registers the `tools/pre-execute` paid-action approval gate, the `gpt_image_studio_26` tool and the authenticated local route `/dsh-gpt-image-studio`.
-- `client.js` registers the sidebar entry and main panel using the DSH React module loader, slots, layout and locale. It uses DSH theme variables only.
+- `client.js` registers the sidebar entry and main panel using the DSH React module loader, slots, layout and locale. Scoped styles follow the DSH theme.
 - `src/image.js` validates PNG/JPEG/WebP and local mask pixels without an image dependency.
 - `src/platform.js` implements macOS Trash/reveal; other platforms report no capability.
 - `src/studio.js` owns immutable grant preparation, single-flight dispatch, request journal, recovery, gallery validation and atomic staging deletion.
+
+## API profiles
+
+`src/providers.js` manages HTTPS service profiles via owner-only actions. Studio serializes profile writes and grant consumption. The host derives credential slots from the profile ID and URL. The client can set a new custom key via the DSH host. The model sees no management actions. Both approval paths capture a profile revision and recheck it before dispatch. No automatic model discovery, redirect or provider fallback.
 
 ## Paid request lifecycle
 
 1. **Capture/prepare** (`studio.capture` for chat approval; `studio.prepare` for sidebar) validates a closed input allow-list, reads any gallery source, validates/normalizes request materials, enforces the 16-million-pixel payload budget, builds the exact body (JSON or FormData) once, and records the immutable bytes plus source SHA-256. Chat captures stay in a host WeakMap keyed by the exact exec (no consumable grant is created until approval); sidebar prepares insert a 5-minute one-use grant. Neither resolves the API key into the snapshot, logs a paid attempt, or sends anything.
 2. **Approval**
-   - Chat: `tools/pre-execute` returns `{kind:'ask',reason,displayReason}` for every tool call after any earlier policy allows it. The reason/displayReason lists operation, model, parameters, source id/reference/mask flags, input dimensions and the complete prompt. DSH's approval service must return `allowed-once`; the WeakMap capture and a WeakSet mark on the exact exec are consumed once by the tool body. The approved bytes are installed as-is, so replacing the gallery source while the approval prompt is open makes the send `stale`. There is no model-supplied `confirm` boolean.
+   - Chat: `tools/pre-execute` returns `{kind:'ask',reason,displayReason}` only after earlier policies, local validation and a credential status check allow it. The reason/displayReason lists operation, model, parameters, source id/reference/mask flags, input dimensions and the complete prompt. DSH's approval service must return `allowed-once`; the WeakMap capture and a WeakSet mark on the exact exec are consumed once by the tool body. The approved bytes are installed as-is, so replacing the gallery source while the approval prompt is open makes the send `stale`. There is no model-supplied `confirm` boolean.
    - Sidebar: `POST prepare` returns an `authorizationId` and preview. The browser dialog displays that frozen preview. Only `POST create {authorizationId}` consumes it.
 3. **Consume/send** (`studio.runGrant`)
    - Revalidates grant existence/TTL and source SHA-256 fingerprint.
-   - Resolves `OPENAI_API_KEY` on the host. Credential failure consumes the confirmation without sending.
+   - Resolves the current profile’s dedicated key on the host. The default profile uses `OPENAI_API_KEY`. Credential failure consumes the confirmation without sending.
    - Under a storage mutex, rejects if another request is active (`busy`), deletes the grant, reserves `activeRequestId`, and writes `.requests/<id>.json` with `status: in_flight`. If this journal write fails, no request is sent.
    - Rechecks grant TTL and external signal after credential lookup and after the journal write; expiry/cancel before dispatch is recorded as `cancelled` and makes zero network calls.
-   - Sends one request to `https://api.openai.com/v1/images/generations` or `/edits` with `redirect:'error'` and a 600 s timeout. There is no retry path.
+   - Sends one request to the approved base URL plus `/images/generations` or `/images/edits` with `redirect:'error'` and a 600 s timeout. There is no retry path.
    - Browser HTTP disconnect does not abort this request: the route uses only the plugin lifecycle signal. The request can settle and save independently.
 4. **Outcome**
    - Fetch rejection/abort after dispatch, HTTP 408/5xx, malformed JSON, wrong image count, invalid base64/PNG => journal `unknown` and error `unknown` or `HTTP n` with a request id. Caller must inspect state; no automatic retry. HTTP other 4xx => `failed`.

@@ -8,12 +8,13 @@ import {
   inspectImage, validateMask, decodeImageDataUrl, ImageValidationError,
   MAX_IMAGE_BYTES
 } from './image.js'
+import { providers } from './providers.js'
 import { platformFiles } from './platform.js'
 
 export { platformFiles } from './platform.js'
 
 export const ROUTE = '/dsh-gpt-image-studio'
-export const KEY_REF = 'OPENAI_API_KEY'
+export { KEY_REF } from './providers.js'
 export const TOOL_NAME = 'gpt_image_studio_26'
 export const MAX_PROMPT = 32000
 export const MAX_BODY_BYTES = 48000000
@@ -26,7 +27,7 @@ export const CHOICES = Object.freeze({
   size: Object.freeze(['auto', '1024x1024', '1536x1024', '1024x1536', '2048x2048'])
 })
 
-const API_BASE = 'https://api.openai.com/v1/images/'
+
 const VALID_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const SAFE_READ = { flag: constants.O_RDONLY | constants.O_NOFOLLOW }
 const INPUT_KEYS = ['prompt', 'model', 'quality', 'complexity', 'size', 'source', 'reference', 'mask']
@@ -217,6 +218,24 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
     return safeRead(join(root, id + extension))
   }
 
+  const services = providers({
+    check, credentials, send,
+    read: () => safeRead(join(root, '.providers.json')),
+    write: value => writeAtomic(join(root, '.providers.json'), value)
+  })
+  const providerAction = (action, args, signal) => serial(async () => {
+    await prepareRoot()
+    check(!activeRequestId, 'busy')
+    if (action === 'probe') return services.probe(args?.revision, signal)
+    return services.update(args)
+  })
+
+  async function ensureProvider(snapshot) {
+    const live = await services.current()
+    check(live.revision === snapshot.provider.revision && live.base === snapshot.provider.base &&
+      live.id === snapshot.provider.id && live.model === snapshot.provider.model, 'provider-changed')
+  }
+
   function validateInput(args) {
     check(args && typeof args === 'object' && !Array.isArray(args))
     for (const key of Object.keys(args)) check(INPUT_KEYS_V3.includes(key))
@@ -234,8 +253,15 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
     return { fields, source, reference, mask, sourceHash }
   }
 
-  async function buildSnapshot(args) {
+  async function buildSnapshot(args, revision) {
+    const provider = await services.current()
+    check(revision === undefined || provider.revision === revision, 'provider-changed')
     const { fields, source, reference, mask, sourceHash: expectedSourceHash } = validateInput(args)
+    if (provider.model) {
+      fields.model = provider.model
+      // DSH's official complexity option is not part of the compatible API.
+      delete fields.complexity
+    }
     check(source === undefined || isId(source))
     const edit = source !== undefined || reference !== undefined
     check(edit || mask === undefined)
@@ -291,13 +317,14 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
     if (edit) {
       body = new FormData()
       for (const [key, value] of Object.entries(fields)) body.set(key, value)
-      if (source !== undefined) body.append('image[]', new Blob([sourceBuffer], { type: 'image/png' }), 'source.png')
-      if (referenceBlob) body.append('image[]', referenceBlob, referenceBlob.type === 'image/jpeg' ? 'reference.jpeg' : referenceBlob.type === 'image/webp' ? 'reference.webp' : 'reference.png')
+      if (source !== undefined) body.append(provider.model ? 'image' : 'image[]', new Blob([sourceBuffer], { type: 'image/png' }), 'source.png')
+      if (referenceBlob) body.append(provider.model ? 'image' : 'image[]', referenceBlob, referenceBlob.type === 'image/jpeg' ? 'reference.jpeg' : referenceBlob.type === 'image/webp' ? 'reference.webp' : 'reference.png')
       if (maskBlob) body.set('mask', maskBlob, 'mask.png')
     } else {
       body = JSON.stringify(fields)
     }
     const preview = {
+      provider: { name: provider.name, base: provider.base, custom: !!provider.model },
       mode: mask !== undefined ? 'mask-edit' : edit ? 'edit' : 'generate',
       prompt: fields.prompt, model: fields.model, quality: fields.quality,
       complexity: fields.complexity, size: fields.size, output_format: fields.output_format,
@@ -308,7 +335,7 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
     }
     return {
       snapshot: {
-        fields, edit, body, sourceId: source ?? null, sourceFingerprint,
+        provider, fields, edit, body, sourceId: source ?? null, sourceFingerprint,
         referenceHash: referenceHash ?? null, maskHash: maskHash ?? null
       },
       preview
@@ -347,10 +374,14 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
    * without inserting a consumable grant. The host keeps this object on the
    * exact exec; installCaptured() registers it only if approval allows.
    */
-  const capture = args => serial(async () => {
+  const capture = (args, { requireCredential = false } = {}) => serial(async () => {
     await prepareRoot()
     const risk = riskOf(await statusInternal())
     const built = await buildSnapshot(args)
+    if (requireCredential) {
+      const state = await services.credentialState(built.snapshot.provider)
+      check(state.configured, state.credentialError || 'credential')
+    }
     return { ...built, capturedAt: now(), risk }
   })
 
@@ -359,6 +390,7 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
   const installCaptured = captured => serial(async () => {
     pruneExpired()
     check(captured?.snapshot?.body && captured.preview && Number.isFinite(captured.capturedAt), 'invalid')
+    await ensureProvider(captured.snapshot)
     const expiresAt = captured.capturedAt + GRANT_TTL_MS
     check(expiresAt > now(), 'expired')
     check(activeRequestId === null, 'busy')
@@ -372,12 +404,12 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
     return { authorizationId: id, expiresAt, preview: captured.preview, risk: captured.risk }
   })
 
-  const prepare = args => serial(async () => {
+  const prepare = (args, revision) => serial(async () => {
     await prepareRoot()
     pruneExpired()
     check(activeRequestId === null, 'busy')
     const risk = riskOf(await statusInternal())
-    const { snapshot, preview } = await buildSnapshot(args)
+    const { snapshot, preview } = await buildSnapshot(args, revision)
     makeRoom()
     const id = randomUUID()
     const createdAt = now()
@@ -472,6 +504,7 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
         grant = grants.get(id)
         check(grant, 'expired')
         check(activeRequestId === null, 'busy')
+        await ensureProvider(grant.snapshot)
         const currentRisk = riskOf(await statusInternal())
         check(!riskGrew(grant.risk, currentRisk), 'risk-changed')
         if (grant.snapshot.sourceId) {
@@ -484,12 +517,8 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
           if (currentHash !== grant.snapshot.sourceFingerprint) throw new StudioError('stale')
         }
         try {
-          key = (await credentials.resolve(KEY_REF))?.value?.trim()
+          key = await services.key(grant.snapshot.provider)
         } catch {
-          grants.delete(id)
-          throw new StudioError('credential')
-        }
-        if (!key || !/^[!-~]+$/.test(key)) {
           grants.delete(id)
           throw new StudioError('credential')
         }
@@ -526,7 +555,7 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
         return record
       })
     } catch (error) {
-      if (error instanceof StudioError && ['expired', 'stale', 'credential', 'cancelled', 'risk-changed'].includes(error.message)) {
+      if (error instanceof StudioError && ['expired', 'stale', 'credential', 'cancelled', 'risk-changed', 'provider-changed'].includes(error.message)) {
         await serial(async () => { grants.delete(id) })
       }
       throw error
@@ -534,7 +563,7 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
 
     let res
     try {
-      res = await send(API_BASE + (grant.snapshot.edit ? 'edits' : 'generations'), {
+      res = await send(grant.snapshot.provider.base + '/images/' + (grant.snapshot.edit ? 'edits' : 'generations'), {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + key, ...(grant.snapshot.edit ? {} : { 'Content-Type': 'application/json' }) },
         body: grant.snapshot.body,
@@ -1179,7 +1208,8 @@ export function studio(credentials, dir, send = fetch, files = platformFiles(), 
   })
 
   return {
-    capture, installCaptured, prepare, cancelGrant, runGrant, describe, status, list, manage,
+    providerStatus: () => serial(async () => { await prepareRoot(); return services.status() }),
+    providerAction, capture, installCaptured, prepare, cancelGrant, runGrant, describe, status, list, manage,
     retryLocalSave, recoveryImage, png, requestState, purgeLocal,
     capabilities: () => ({ ...files.capabilities }),
     busy: () => activeRequestId !== null

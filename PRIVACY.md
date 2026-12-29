@@ -2,16 +2,20 @@
 
 GPT Image Studio is a local DeepSeek Harness plugin. It has no developer-operated backend, account system, telemetry or advertising endpoint.
 
-## What is sent to OpenAI
+## What is sent to the selected service
 
-Only after the user confirms a sidebar snapshot, or DSH's native one-time approval allows a chat tool call, the host sends directly to `https://api.openai.com/v1/images/generations` or `/edits`:
+Only after the user confirms a sidebar snapshot, or DSH's native one-time approval allows a chat tool call, the host sends to your selected provider’s Images endpoint, by default `https://api.openai.com/v1/images/generations` or `/edits`:
 
 - the prompt and selected GPT Image 2.6 parameters;
 - the selected gallery source PNG or normalized reference image;
 - a user-supplied mask, if used;
-- the user's OpenAI API key in the `Authorization` header.
+- the selected service’s dedicated key in the `Authorization` header.
 
-OpenAI processes that request under its own terms, privacy policy and retention rules. Organization verification, model access and billing are controlled by OpenAI. No request is routed through a third-party relay.
+OpenAI processes that request under its own terms, privacy policy and retention rules. Organization verification, model access and billing are controlled by OpenAI. A custom service receives all the listed data instead of OpenAI. Review that operator’s terms and billing. The plugin never retries against an alternate service.
+
+The provider manager stores names, model IDs, base URLs, profile IDs and selection/revision in `.providers.json` under the private gallery root. Never put secrets in the name, URL or model. A newly typed key goes through the local interface to DSH credentials. Use only a trusted local DSH session. The plugin does not return saved keys. A new key or address uses a distinct credential slot. Prior credentials remain in DSH after changes or removal. Remove or revoke unused credentials separately.
+
+An explicit connection test sends the key to the active /models endpoint without a prompt or image. The model list is not retained. Both approval surfaces show the recipient and model. DSH approval records can contain those details.
 
 ## What is visible in the chat and approval UI
 
@@ -19,7 +23,7 @@ Chat tool arguments are part of the conversation visible to the model and DSH's 
 
 The plugin's DSH approval request includes a localized reason with the operation, model, parameters, source id/reference/mask flags, input dimensions, SHA-256 fingerprints of the actual source/reference/mask bytes, unresolved request ids when present, and the complete prompt. DSH's approval service records requests/decisions in its session audit log, so that full prompt and input summary become part of that local audit record. The sidebar confirmation also displays the prompt, actual base/selection thumbnails and immutable snapshot hashes locally. The DSH approval card does not render image thumbnails; it shows text and content fingerprints instead.
 
-A local gallery id used as `source` is read by the host from the local gallery; the image is not attached to the model context. Its bytes are sent to OpenAI when the confirmed edit executes.
+A local gallery id used as `source` is read by the host from the local gallery; the image is not attached to the model context. Its bytes are sent to the selected service when the confirmed edit executes.
 
 ## Local data
 
@@ -42,7 +46,7 @@ The displayed token coverage is per-field and only covers complete works still i
 
 ## Credentials
 
-The API key remains in DeepSeek Harness's credential service or launch environment. The plugin resolves it on the host only when sending a confirmed request. It is not returned to the browser, included in gallery metadata/journals/recovery, or included in tool output.
+The API key remains in DeepSeek Harness's credential service or launch environment. The plugin resolves it on the host when sending a confirmed request or an explicit model-list check. It is not returned to the browser, included in gallery metadata/journals/recovery, or included in tool output.
 
 ## Deletion and recovery
 
@@ -54,8 +58,8 @@ Recovery retry is local only and performs no OpenAI request. If both final and r
 
 - Delete works from the gallery; on macOS they go to Trash.
 - Resolve unknown requests before retrying, since another confirmation can produce another charge.
-- Revoke the API key in your OpenAI account at any time.
-- Do not submit images or prompts you are not allowed to send to OpenAI.
+- Revoke the API key in your provider account at any time.
+- Do not submit images or prompts you are not allowed to send to the selected provider.
 - Read this MIT-licensed source or install in a disposable profile before trusting a beta.
 
 Do not post real API keys, private prompts or personal images in issues. Security reports should follow [SECURITY.md](SECURITY.md).

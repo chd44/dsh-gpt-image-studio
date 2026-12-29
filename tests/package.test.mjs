@@ -21,10 +21,10 @@ async function walk(dir, prefix = '') {
   return result
 }
 
-test('manifest, bundle patch and bilingual metadata describe the GitHub beta.4 package', async () => {
+test('manifest, bundle patch and bilingual metadata describe the public beta.5.1 package', async () => {
   const pkg = JSON.parse(await read('package.json'))
   assert.equal(pkg.name, 'dsh-gpt-image-studio')
-  assert.equal(pkg.version, '0.1.0-beta.4')
+  assert.equal(pkg.version, '0.1.0-beta.5.1')
   assert.equal(pkg.private, true)
   assert.equal(pkg.publishConfig, undefined)
   assert.equal(pkg.author, 'chd44')
@@ -59,7 +59,7 @@ test('actual npm pack contains only runtime/user assets, resolves its entries an
   ], { cwd: root, maxBuffer: 4 * 1024 * 1024 })
   const [packed] = JSON.parse(stdout)
   assert.equal(packed.name, 'dsh-gpt-image-studio')
-  assert.equal(packed.version, '0.1.0-beta.4')
+  assert.equal(packed.version, '0.1.0-beta.5.1')
   assert.ok(packed.files.length > 0)
   const archive = join(destination, packed.filename)
   await run('tar', ['-xzf', archive, '-C', extract])
@@ -67,6 +67,7 @@ test('actual npm pack contains only runtime/user assets, resolves its entries an
   const files = await walk(packageRoot)
   assert.ok(files.includes('index.js'))
   assert.ok(files.includes('client.js'))
+  assert.ok(files.includes('src/providers.js'))
   assert.ok(files.includes('src/studio.js'))
   assert.ok(files.includes('src/image.js'))
   assert.ok(files.includes('src/platform.js'))
@@ -132,7 +133,13 @@ test('release documentation set is self-consistent and contains no old private-p
     assert.equal(text.includes(oldScope), false, file)
   }
   const zh = await read('README.zh-CN.md')
-  assert.match(zh, /0\.1\.0-beta\.4/)
+  const { version, name } = JSON.parse(await read('package.json'))
+  for (const content of [zh, await read('README.md')]) {
+    const prefix = 'https://github.com/chd44/dsh-gpt-image-studio/releases/download/v' + version + '/'
+    for (const file of [name + '-' + version + '.tgz', name + '-' + version + '.zip', 'SHA256SUMS.txt']) {
+      assert.ok(content.includes(prefix + file), file)
+    }
+  }
   assert.match(zh, /API Key/)
   assert.match(zh, /macOS/)
   assert.match(zh, /预计支持|未实机验证/)

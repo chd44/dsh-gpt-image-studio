@@ -9,34 +9,232 @@ window.__ModuleLoader__.load({
     const MAX_REFERENCE_PIXELS = 16000000
     const MAX_REFERENCE_DATA_URL = 22369680
     const requestHeaders = action => ({ 'Content-Type': 'application/json', 'X-DSH-Image': action })
-    const css = `.gptimg{height:100%;overflow:auto;container-type:inline-size;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.55;--line:var(--dsw-alias-border-l1);--layer:var(--dsw-alias-bg-layer-1);--accent:var(--dsw-alias-brand-primary);--muted:var(--dsw-alias-label-secondary)}
-    .gptimg *{box-sizing:border-box;min-width:0}.gptimg article{max-width:1120px;margin:auto;padding:24px clamp(14px,4cqw,48px)}
-    .gptimg .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.gptimg h2,.gptimg h3{margin:0 auto 0 0;font-weight:600}.gptimg h2{font-size:20px}.gptimg h3{font-size:16px}
-    .gptimg .grid{display:grid;grid-template-columns:minmax(260px,36%) 1fr;gap:24px;margin:24px 0}.gptimg .stack{display:flex;flex-direction:column;gap:14px}
-    .gptimg :is(button,select,textarea,a){font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:var(--layer);padding:7px 12px;text-decoration:none;cursor:pointer;max-width:100%}
-    .gptimg :is(button,a):hover{background:var(--dsw-alias-bg-layer-2)}.gptimg :focus-visible{outline:2px solid var(--accent);outline-offset:2px}.gptimg button:disabled{cursor:default;opacity:.48}
-    .gptimg :is(select,textarea){width:100%;display:block;margin-top:5px}.gptimg textarea{resize:vertical;cursor:text;min-height:122px;padding:12px}.gptimg .params{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    .gptimg .primary{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font-weight:600;padding:10px}.gptimg .primary:hover{background:var(--dsw-alias-label-primary);opacity:.85}
-    .gptimg .stage{display:grid;place-items:center;min-height:320px;flex:1;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/16px 16px,var(--layer);border-radius:14px;border:1px solid var(--line);overflow:hidden;text-align:center}
-    .gptimg .stage img{display:block;max-width:100%;max-height:58vh}.gptimg .stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;opacity:.5}
-    .gptimg small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.gptimg .err{color:var(--dsw-alias-state-error-primary)}.gptimg progress{width:100%;accent-color:var(--accent)}
-    .gptimg .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:12px;margin-top:14px}.gptimg .gallery button{padding:4px;text-align:left}.gptimg .gallery img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}.gptimg .gallery small{margin:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gptimg [aria-pressed=true]{border-color:var(--accent)}
-    .gptimg .badge{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
-    .gptimg .notice{margin-top:8px}.gptimg .actions{margin-bottom:16px}.gptimg .meta{margin-top:8px}.gptimg .section{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--layer)}
-    .gptimg .warning{border-color:var(--dsw-alias-state-warning-primary,var(--line))}.gptimg .issue-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-    .gptimg .recovery{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.gptimg .recovery:first-of-type{border-top:0}.gptimg .recovery img{width:84px;height:84px;object-fit:cover;border-radius:8px}
-    .gptimg dialog{width:min(520px,92vw);padding:20px;background:var(--layer);color:inherit;border:1px solid var(--line);border-radius:14px}
-    .gptimg dialog::backdrop{background:rgb(0 0 0 / .36)}.gptimg dialog p{margin:10px 0 14px;color:var(--muted)}.gptimg .preview-meta{display:flex;flex-direction:column;gap:4px;margin:10px 0 16px;padding:10px;border:1px solid var(--line);border-radius:8px}
-    .gptimg .confirm-media{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px}.gptimg .confirm-image{position:relative;display:inline-block;align-self:center;max-width:100%}.gptimg .confirm-image>img:first-child{display:block;max-width:100%;max-height:220px;border-radius:8px}.gptimg .mask-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;mix-blend-mode:normal;opacity:.9;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #fff)}
-    .gptimg .mask-preview{display:grid;place-items:center;min-height:88px;max-height:180px;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#17212c;overflow:hidden}.gptimg .mask-preview img{display:block;max-width:100%;max-height:164px;filter:brightness(0) invert(1);opacity:1}
-    @container(max-width:720px){.gptimg .grid{grid-template-columns:1fr}.gptimg .stage{min-height:210px}}`
+    const css = `
+    /* Keep the palette scoped to the panel. DSH can override the OS theme. */
+    .gptimg {
+      --u-bg:#edf1f8; --u-text:#192438; --u-mut:#475972; --u-panel:rgb(255 255 255 / .69);
+      --u-field:rgb(255 255 255 / .82); --u-line:#c9d4e3; --u-hov:#edf4ff;
+      --u-acc:#0764cf; --u-on-acc:white; --u-focus:#055aba; --u-ok:#09664b;
+      --u-bad-t:#ad2532; --u-warn-t:#925615; --u-r:20px; --control:10px;
+      --edge:rgb(255 255 255 / .95); --surface:#fff; --stage:#eef2f8; --dot:#ccd6e2;
+      --shadow:0 10px 32px #2542650c, inset 0 1px #fff;
+      --wash:radial-gradient(ellipse 65% 66% at 0 0,#c4e3ff,transparent),
+        radial-gradient(ellipse 70% 58% at 96% 0,#f9deee,transparent),
+        radial-gradient(ellipse 62% 42% at 68% 100%,#fcebd6aa,transparent);
+      height:100%; overflow:auto; container-type:inline-size; color-scheme:light;
+      font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;
+      background:var(--wash) var(--u-bg); color:var(--u-text); overflow-wrap:anywhere;
+    }
+    body[data-ds-dark-theme] .gptimg {
+      color-scheme:dark;
+      --u-bg:#0d0d12; --u-text:#ececf1; --u-mut:#b2b4c5; --u-panel:rgb(26 26 33 / .95);
+      --u-field:#121219; --u-line:#393946; --u-hov:#2c2b3d;
+      --u-acc:#7351ef; --u-focus:#b7a6ff; --u-ok:#69dbb4; --u-bad-t:#ff939f;
+      --u-warn-t:#ffcb7a; --u-r:14px; --control:8px; --edge:#33323e;
+      --surface:#1c1c24; --stage:#101016; --dot:#2b2c36;
+      --shadow:0 15px 32px #0002,inset 0 1px #ffffff09;
+      --wash:radial-gradient(ellipse 64% 50% at 28% 0,#7856fa24,transparent);
+    }
+    .gptimg * {box-sizing:border-box; min-width:0}
+    .gptimg article {max-width:1550px; margin:auto; padding:0 clamp(14px,2.4cqw,40px) 24px}
+    .gptimg .row {display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+    .gptimg .stack {display:flex; flex-direction:column; gap:14px}
+    .gptimg h2,.gptimg h3 {margin:0; color:inherit; line-height:1.35; font-weight:650}
+    .gptimg h2 {font-size:22px; letter-spacing:-.5px}
+    .gptimg h3 {font-size:15px; margin-right:auto}
+    .gptimg svg {flex:none; display:block}
+    .gptimg small {display:block; font-size:12px; color:var(--u-mut); line-height:1.6; text-wrap:pretty}
+    .gptimg .top {padding:20px 0; gap:12px}
+    .gptimg .logo {display:grid; place-items:center; padding:6px; border-radius:var(--control);
+      color:var(--u-on-acc); background:var(--u-acc); box-shadow:0 4px 10px color-mix(in srgb,var(--u-acc) 18%,transparent)}
+    .gptimg .version {color:var(--u-mut); font-size:13px; border-left:1px solid var(--u-line); padding-left:12px}
+    .gptimg .push {margin-left:auto}
+    .gptimg .grid {display:grid; grid-template-columns:clamp(300px,26cqw,362px) minmax(0,1fr); gap:16px}
+    .gptimg :is(.panel,.section) {border:1px solid var(--edge); border-radius:var(--u-r); background:var(--u-panel);
+      box-shadow:var(--shadow); padding:18px}
+    .gptimg .panel {-webkit-backdrop-filter:blur(20px) saturate(135%); backdrop-filter:blur(20px) saturate(135%)}
+    .gptimg :is(button,select,textarea,a) {margin:0; font:inherit; font-size:13px; color:inherit; line-height:1.5;
+      border:1px solid var(--u-line); border-radius:var(--control); background:var(--u-field); padding:8px 11px;
+      text-decoration:none; cursor:pointer; max-width:100%; min-height:38px}
+    .gptimg :is(button,a) {display:inline-flex; align-items:center; justify-content:center; gap:6px; font-weight:550}
+    .gptimg .quiet {background:transparent; border-color:transparent; padding:6px; color:var(--u-mut)}
+    .gptimg :is(button:enabled,a,summary):hover {background:var(--u-hov); border-color:var(--u-focus)}
+    .gptimg :focus-visible {outline:3px solid var(--u-focus); outline-offset:2px}
+    .gptimg :is(button,select,textarea):disabled {cursor:default; opacity:.62}
+    .gptimg label {font-size:13px; font-weight:560}
+    .gptimg :is(select,textarea) {display:block; font-weight:400; width:100%; margin-top:6px}
+    .gptimg textarea {resize:vertical; cursor:text; min-height:112px; font-size:14px; padding:11px; line-height:1.65}
+    .gptimg textarea::placeholder {color:var(--u-mut); opacity:1}
+    .gptimg .params {display:grid; grid-template-columns:1.24fr 1fr; gap:12px}
+    .gptimg .form {gap:11px}
+    .gptimg .service .row {margin-top:-6px}
+    .gptimg .service select {margin-top:0}
+    .gptimg .endpoint {margin-top:5px; font-size:12px}
+    .gptimg .fixed-model,.gptimg .providers input {
+      display:block; width:100%; margin-top:6px; padding:9px 10px; color:var(--u-text); background:var(--u-field);
+      border:1px solid var(--u-line); border-radius:var(--control); font:inherit; font-size:14px; font-weight:400;
+    }
+    .gptimg .providers input::placeholder {color:var(--u-mut)}
+    .gptimg .provider-card {padding:14px; margin:14px 0; border:1px solid var(--u-line); border-radius:var(--control)}
+    .gptimg .provider-card[data-active=true] {border-color:var(--u-focus); background:var(--stage)}
+    .gptimg .provider-card small,.gptimg .provider-card .row+.row {margin-top:5px}
+    .gptimg .providers code {user-select:all; font-size:12px; color:inherit}
+    .gptimg .provider-card small+.row,.gptimg .providers form {margin-top:12px}
+    .gptimg .providers .service-note {padding:10px; background:var(--u-hov); margin-top:12px; border-radius:var(--control)}
+    .gptimg .form .primary {margin-top:auto; min-height:45px; font-size:15px}
+    .gptimg button.primary {background:var(--u-acc); color:var(--u-on-acc); border-color:transparent; font-weight:650;
+      box-shadow:0 4px 14px color-mix(in srgb,var(--u-acc) 23%,transparent)}
+    .gptimg button.primary:enabled:hover {background:color-mix(in srgb,var(--u-acc) 90%,black)}
+    .gptimg button.secondary {background:var(--u-text); color:var(--u-bg); border-color:transparent}
+    .gptimg button.secondary:enabled:hover {color:var(--u-text)}
+    body[data-ds-dark-theme] .gptimg button.secondary {background:#30294c; color:#efeaff; border-color:#7866bc}
+    body[data-ds-dark-theme] .gptimg button.secondary:enabled:hover {background:#44376f}
+    .gptimg .policy {display:flex; gap:7px; align-items:flex-start}
+    .gptimg .policy svg {margin-top:2px}
+    .gptimg .err {color:var(--u-bad-t)}
+    .gptimg progress {display:block; width:100%; accent-color:var(--u-acc)}
+    .gptimg .viewer {padding:14px; gap:12px}
+    .gptimg .viewer> .row:first-child {padding:2px 3px}
+    .gptimg .saved {color:var(--u-ok); font-size:12px; display:flex; align-items:center; gap:5px}
+    .gptimg .stage {
+      display:grid; place-items:center; container-type:size; flex:1; min-height:clamp(300px,42vh,560px);
+      background:radial-gradient(var(--dot) .85px,transparent 1px) center/15px 15px,var(--stage);
+      border-radius:calc(var(--u-r) - 6px); overflow:hidden; text-align:center
+    }
+    /* The mask and the image must share the exact same box, even for portrait sources. */
+    .gptimg .frame {position:relative; max-width:100%}
+    .gptimg .stage img {display:block; max-width:100%; max-height:100cqh}
+    .gptimg .stage canvas {position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; opacity:.5}
+    .gptimg .empty {display:grid; justify-items:center; gap:8px; padding:12px; max-width:310px}
+    .gptimg .empty-art {display:grid; place-items:center; width:92px; height:69px; margin:8px 0 16px; transform:rotate(-6deg);
+      border:3px solid var(--surface); border-radius:var(--control); color:var(--u-focus);
+      background:linear-gradient(145deg,var(--surface),var(--u-hov)); box-shadow:0 9px 22px #16293e24,9px 7px 0 var(--u-line)}
+    .gptimg .empty b {font-size:16px}
+    .gptimg .info {font:12px/1.6 ui-monospace,Menlo,monospace; color:var(--u-mut); margin-right:auto}
+    .gptimg .meta {border-top:1px solid var(--u-line)}
+    .gptimg summary {cursor:pointer; color:var(--u-mut); padding:9px 4px; font-size:13px; min-height:38px}
+    .gptimg .meta small {white-space:pre-wrap; max-height:160px; overflow:auto; margin:4px 0 10px}
+    .gptimg .library {grid-column:1/-1; gap:10px; padding:14px}
+    .gptimg .library h3 {font-size:14px}
+    .gptimg .gallery {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr)); gap:10px; padding:5px}
+    .gptimg .gallery button {position:relative; padding:0; border:0; overflow:hidden; background:var(--stage); aspect-ratio:1.55; width:100%}
+    .gptimg .gallery img {width:100%; height:100%; display:block; object-fit:cover; pointer-events:none}
+    .gptimg .gallery button[aria-pressed=true] {box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--u-focus)}
+    .gptimg .gallery button:focus-visible {outline-offset:-4px; outline-color:white; box-shadow:0 0 0 3px var(--u-focus)}
+    .gptimg .tick {position:absolute; top:6px; right:6px; display:grid; place-items:center; width:21px; height:21px;
+      border-radius:50%; background:#12151bc4; border:2px solid white; color:white}
+    .gptimg [aria-pressed=true] .tick {background:var(--u-acc)}
+    .gptimg .library-tools {gap:6px}
+    .gptimg .gallery:empty,.gptimg .library-tools:empty {display:none}
+    .gptimg .library.full {display:grid; grid-template-columns:1fr auto; align-items:center; scroll-margin-block:12px}
+    .gptimg .library.full .library-tools {grid-area:1/2}
+    .gptimg .library.full .gallery {grid-column:1/-1; grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr))}
+    .gptimg .library.full .gallery button {display:block; align-self:start; aspect-ratio:auto; background:var(--u-field); text-align:left}
+    .gptimg .library.full .gallery img {aspect-ratio:1.45; height:auto}
+    .gptimg .gallery small {padding:7px 9px; font-weight:400; overflow-wrap:anywhere}
+    .gptimg .library.full .gallery button:hover {box-shadow:0 0 0 2px var(--u-focus)}
+    @media(hover:hover) and (prefers-reduced-motion:no-preference) {
+      .gptimg .gallery img {transition:transform .16s ease}
+      .gptimg .library:not(.full) .gallery button:enabled:hover img {transform:scale(1.045)}
+    }
+    .gptimg .foot {margin:14px 0; padding:8px 2px; gap:10px}
+    .gptimg .foot small {flex:1 1 340px}
+    .gptimg .foot button {font-size:12px}
+    .gptimg .badge {font-size:12px; color:var(--u-mut); border:1px solid var(--u-line); border-radius:999px; padding:2px 8px}
+    .gptimg .notice:not(:empty) {padding:10px 14px; border:1px solid var(--u-line); border-radius:var(--control);
+      background:var(--u-panel); margin-bottom:14px; font-size:13px}
+    .gptimg .section {margin:16px 0}
+    .gptimg .section h3 {margin-bottom:8px}
+    .gptimg .warning {border-left:4px solid var(--u-warn-t)}
+    .gptimg .issue-list {display:flex; flex-direction:column; gap:8px; margin-top:10px}
+    .gptimg .recovery {display:grid; grid-template-columns:84px 1fr; gap:12px; align-items:start; padding:10px 0; border-top:1px solid var(--u-line)}
+    .gptimg .recovery:first-of-type {border-top:0}
+    .gptimg .recovery img {width:84px; height:84px; object-fit:cover; border-radius:var(--control)}
+    .gptimg dialog {width:min(520px,92vw); max-height:90vh; overflow:auto; padding:20px; margin:auto;
+      background:var(--surface); color:inherit; border:1px solid var(--u-line); border-radius:var(--u-r); box-shadow:var(--shadow)}
+    .gptimg dialog::backdrop {background:rgb(6 10 27 / .54)}
+    .gptimg dialog p {margin:10px 0 14px; color:var(--u-mut)}
+    .gptimg dialog p.err {color:var(--u-bad-t)}
+    .gptimg .preview-meta {display:flex; flex-direction:column; gap:4px; margin:10px 0 16px; padding:10px;
+      background:var(--stage); border:1px solid var(--u-line); border-radius:var(--control)}
+    .gptimg .confirm-media {display:grid; grid-template-columns:1fr; align-items:center; gap:5px 12px; margin:8px 0 12px}
+    .gptimg .confirm-media.masked {grid-template-columns:1fr 1fr}
+    .gptimg .confirm-media small {grid-column:1/-1}
+    .gptimg .confirm-image {position:relative; justify-self:center; max-width:100%}
+    .gptimg .confirm-image>img:first-child {display:block; max-width:100%; max-height:180px; border-radius:var(--control)}
+    .gptimg .mask-overlay {position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none;
+      mix-blend-mode:normal; opacity:.9; filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #fff)}
+    .gptimg .mask-preview {display:grid; place-items:center; background:#17212c; border-radius:var(--control); overflow:hidden}
+    .gptimg .mask-preview img {display:block; max-width:100%; max-height:180px; filter:brightness(0) invert(1)}
+    .gptimg dialog>.row {justify-content:flex-end}
+    @media(max-width:520px) {
+      .gptimg dialog {padding:14px}
+      .gptimg .confirm-media.masked {grid-template-columns:1fr}
+      .gptimg .confirm-media.masked img:not(.mask-overlay) {max-height:130px}
+    }
+    @container(min-width:980px) {
+      .gptimg .grid.rail {grid-template-columns:clamp(288px,26cqw,360px) minmax(0,1fr) clamp(142px,12.5cqw,180px)}
+      .gptimg .rail .library {grid-column:3; padding:12px 10px; text-align:center}
+      .gptimg .rail .library h3 {margin:3px 0 0}
+      .gptimg .rail .gallery {grid-template-columns:1fr; align-content:start; flex:1 1 0; height:0; min-height:160px; overflow:auto}
+      .gptimg .rail .library-tools {flex-direction:column; align-items:stretch}
+    }
+    @container(max-width:979px) {
+      .gptimg .grid {grid-template-columns:minmax(260px,34%) minmax(0,1fr); gap:12px}
+      .gptimg .panel {padding:13px}
+      .gptimg .params {gap:8px}
+      .gptimg select {padding-left:6px; padding-right:4px}
+      .gptimg .library:not(.full) .gallery {display:flex; overflow:auto}
+      .gptimg .library:not(.full) .gallery button {flex:0 0 clamp(98px,17cqw,144px)}
+      .gptimg .library-tools {justify-content:flex-end}
+    }
+    @container(max-width:700px) {
+      .gptimg article {padding:0 10px 20px}
+      .gptimg .grid {grid-template-columns:100%}
+      .gptimg .viewer {grid-row:1}
+      .gptimg .top {gap:8px; padding:14px 2px}
+      .gptimg .top button {padding:6px 8px}
+      .gptimg .version {font-size:12px; padding-left:8px}
+      .gptimg h2 {font-size:18px}
+      .gptimg .stage {min-height:clamp(200px,72cqw,420px)}
+      .gptimg .actions {gap:6px}
+      .gptimg .actions :is(button,a) {padding:7px 9px}
+      .gptimg .foot small {flex-basis:100%}
+    }
+    @container(max-width:460px) {
+      .gptimg .version {display:none}
+      .gptimg .actions .info {flex-basis:100%}
+      .gptimg .recovery {grid-template-columns:1fr}
+      .gptimg .library.full {display:flex; align-items:stretch}
+      .gptimg .library.full .gallery {order:1; grid-template-columns:repeat(auto-fill,minmax(min(132px,100%),1fr))}
+      .gptimg .library-tools {justify-content:flex-start}
+    }
+    @container(max-width:320px) {
+      .gptimg .params {grid-template-columns:1fr}
+      .gptimg .top .logo {display:none}
+    }
+    `
 
-    function Icon({ size = 20 }) {
+    const strokes = {
+      back: 'M20 12H4m6-6-6 6 6 6',
+      add: 'M12 5v14M5 12h14',
+      generate: 'M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4Z M19 1Q19 6 23 6Q19 6 19 10Q19 6 15 6Q19 6 19 1Z',
+      lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+      check: 'M4 12l5 5L20 6',
+      edit: 'M4 16l13-13 4 4-13 13-5 1zM14 6l4 4',
+      download: 'M12 3v12m-5-5 5 5 5-5 M4 16v5h16v-5',
+      refresh: 'M20 11a8 8 0 1 0-2 7M20 5v6h-6',
+      tiles: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'
+    }
+    const glyph = name => h(Icon, { name, size: 16 })
+    const labeled = (name, label) => h(R.Fragment, null, glyph(name), label)
+
+    function Icon({ size = 20, name }) {
       return h('svg', {
         width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
         strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true
       }, h('path', {
-        d: 'M13 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-7M3 17l6-6 6 6 3-3 3 3M18 2q.6 3.4 4 4-3.4.6-4 4-.6-3.4-4-4 3.4-.6 4-4Z'
+        d: strokes[name] || 'M13 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-7M3 17l6-6 6 6 3-3 3 3M18 2q.6 3.4 4 4-3.4.6-4 4-.6-3.4-4-4 3.4-.6 4-4Z'
       }))
     }
 
@@ -106,6 +304,13 @@ window.__ModuleLoader__.load({
         prompt: state.prompt, model: state.model, size: state.size,
         quality: state.quality, complexity: state.complexity
       }
+      if (state.providers) {
+        request.providerRevision = state.providers.revision
+        if (state.providers.active !== 'official') {
+          delete request.model
+          delete request.complexity
+        }
+      }
       if (state.reference) request.reference = state.reference
       else if (state.selected && state.edit) {
         request.source = state.selected
@@ -135,7 +340,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'layout', 'locale'],
       apply(ctx) {
         const t = (zh, en) => ctx.locale.getLocale().active.startsWith('zh') ? zh : en
-        const title = () => t('AI 绘图', 'GPT Image Studio')
+        const title = () => t('光绘 · Beta 5', 'GPT Image Studio')
         const leave = () => {
           if (ctx.layout.panelInfo.getSnapshot().activePanelId === SLOT_ID) ctx.layout.selectPanel(null)
         }
@@ -333,6 +538,7 @@ window.__ModuleLoader__.load({
           const purgeReturnFocus = R.useRef(null)
           const pollAttempts = R.useRef(0)
           const alive = R.useRef(true)
+          const [expanded, setExpanded] = R.useState(false)
           const [pendingDelete, setPendingDelete] = R.useState(null)
           const [pendingPurge, setPendingPurge] = R.useState(false)
           const [notice, setNotice] = R.useState('')
@@ -438,7 +644,7 @@ window.__ModuleLoader__.load({
 
           R.useEffect(() => {
             if (s.prepared && !sameDraft(draftFromState(s), s.prepared.draft)) closePrepared()
-          }, [s.prompt, s.model, s.size, s.quality, s.complexity, s.reference, s.referenceHash, s.selected, s.edit, s.mark, s.painted, s.configured, s.loadedKey, s.prepared])
+          }, [s.prompt, s.model, s.size, s.quality, s.complexity, s.reference, s.referenceHash, s.selected, s.edit, s.mark, s.painted, s.configured, s.providers?.revision, s.loadedKey, s.prepared])
 
           // If the canvas disappears while a pointer is still down, roll back
           // that stroke and release the drawing lock so a remounted canvas works.
@@ -575,7 +781,7 @@ window.__ModuleLoader__.load({
               const metadata = repaired?.metadataMissing
                 ? t(' 提示词等元数据已丢失，仅恢复了可验证的图片。', ' Prompt metadata was missing; only the verified image was recovered.')
                 : ''
-              setNotice(t('已恢复保存，没有重新调用 OpenAI。', 'Saved locally without another OpenAI request.') + suffix + metadata)
+              setNotice(t('已恢复保存，没有重新请求图片服务。', 'Saved locally without another image request.') + suffix + metadata)
             } catch (error) {
               if (!alive.current || operationSeq !== op) return
               update({ requestError: error.code || 'save' })
@@ -900,6 +1106,7 @@ window.__ModuleLoader__.load({
               update({ picked })
               return
             }
+            setExpanded(false)
             event.currentTarget.closest('.gptimg')?.scrollTo(0, 0)
             if (!currentState.reference && currentState.selected === item.id) return
             if (currentState.prepared) cancelPrepared(currentState.prepared)
@@ -920,7 +1127,9 @@ window.__ModuleLoader__.load({
           const requestHistory = s.requests.filter(request => ['failed', 'save_failed'].includes(request.status) || request.trash === 'uncertain' || request.loss)
           const journalIssues = s.journalIssues ?? []
           const errors = {
-            credential: t('请先在 DSH 中配置 OPENAI_API_KEY。', 'Configure OPENAI_API_KEY in DSH first.'),
+            credential: t('请配置当前服务的 DSH 凭据并刷新。', 'Configure this provider’s DSH credential and refresh.'),
+            'provider-file': t('无法读取 API 配置，已暂停发送。图库仍可用。', 'Failed to load provider profiles. Sending is disabled; the gallery is still available.'),
+            'provider-changed': t('API 配置已变化，请重新核对服务商并确认。', 'API profile changed. Check the destination and confirm again.'),
             'credential-status': t('无法读取凭据状态；仍可浏览图库，付费操作暂时停用。', 'Credential status is unavailable. Browsing still works; paid actions are disabled.'),
             invalid: t('文件无法读取或不是有效的 PNG、JPEG、WebP。请重新选择图片。', 'The file could not be read as a valid PNG, JPEG or WebP. Choose an image again.'),
             'file-size': t('图片文件超过 16 MB，请选择更小的文件。', 'The image file is larger than 16 MB; choose a smaller file.'),
@@ -978,53 +1187,211 @@ window.__ModuleLoader__.load({
             : null
           const confirmMask = preview?.hasMask && prepared.draft?.request?.mask ? prepared.draft.request.mask : null
 
-          return h('div', { className: 'gptimg' }, h('style', null, css), h('article', null,
+          const profiles = s.providers
+          const provider = profiles?.items.find(item => item.id === profiles.active)
+          const custom = !!provider?.model
+          const [editor, setEditor] = R.useState(null)
+          const [serviceMessage, setServiceMessage] = R.useState('')
+          const [saving, setSaving] = R.useState(false)
+          const management = R.useRef(null)
+          const pendingService = R.useRef(false)
+          const disabled = busy || !!prepared || saving
+          const serviceError = code => ({
+            'provider-invalid': t('请填写配置名称。密钥只能填入专用密码框。', 'Enter a name. Put keys only in the dedicated password field.'),
+            'provider-name': t('请换一个不重复的名称。', 'Choose a different profile name.'),
+            'provider-url': t('请填写 HTTPS 服务根地址，不要包含密钥、查询参数或具体操作路径。', 'Use an HTTPS base URL without keys, query strings or operation paths.'),
+            'provider-model': t('请填写服务商提供的模型 ID。', 'Enter the provider’s model ID.'),
+            'provider-key': t('DSH 无法保存这把密钥，请检查格式或在凭据设置中配置。', 'DSH could not save this key. Check its format or use credential settings.'),
+            'probe-failed': t('无法读取模型列表。请检查网络、地址或服务是否支持 /models。', 'Could not read the model list. Check connectivity, the base URL and /models support.')
+          })[code] || (/^HTTP \d+$/.test(code) ? code + t(' · 请检查凭据和接口权限。', ' · Check credentials and API permissions.') : errorText(code))
+
+          function editProvider(item) {
+            setServiceMessage('')
+            setEditor(item ? { id: item.id, name: item.name, base: item.base, model: item.model }
+              : { name: '', base: '', model: '' })
+          }
+
+          async function serviceChange(args) {
+            if (pendingService.current || disabled || !profiles) return
+            pendingService.current = true
+            setSaving(true)
+            setServiceMessage('')
+            const probing = args.op === 'probe'
+            const action = probing ? 'probe' : 'provider'
+            try {
+              const result = await api({ method: 'POST', headers: requestHeaders(action),
+                body: JSON.stringify({ ...args, revision: profiles.revision }) })
+              if (!alive.current) return
+              if (probing) {
+                if (result.revision !== state.providers?.revision) return
+                setServiceMessage(result.listed === false
+                  ? t('已连接，但列表中没有该模型。请核对模型 ID。', 'Connected, but the model is not listed. Verify its ID.')
+                  : t('已读取模型列表。未生成图片，尚未验证生图或编辑权限。', 'Read the model list. Generation and editing were not tested.'))
+              } else {
+                ++version
+                update(result)
+                setEditor(null)
+                if (management.current?.open) setServiceMessage(args.op === 'remove'
+                  ? t('已移除配置。DSH 中的凭据已保留。', 'Profile removed. DSH credentials were retained.')
+                  : t('已同步到侧栏与光绘聊天工具。', 'Applied to the sidebar and Studio chat tool.'))
+              }
+            } catch (error) {
+              // Keep only the intent to replace the key, never the key itself.
+              if (args.op === 'save' && args.secret) setEditor({ ...editor, needsKey: true })
+              setServiceMessage(serviceError(error.code || 'local'))
+              if (!probing) await refresh()
+            } finally {
+              pendingService.current = false
+              if (alive.current) setSaving(false)
+            }
+          }
+          const field = (key, label, placeholder) => h('label', null, label, h('input', {
+            name: key, value: editor[key], placeholder, disabled: saving, autoComplete: 'off', spellCheck: false,
+            required: true, maxLength: { name: 48, model: 128, base: 300 }[key],
+            onChange: e => setEditor({ ...editor, [key]: e.target.value })
+          }))
+          const manageProviders = h('dialog', {
+            className: 'providers', ref: management, 'aria-labelledby': 'gptimg-services',
+            onCancel: e => { if (saving) e.preventDefault() },
+            onClose: () => { setEditor(null); setServiceMessage('') }
+          }, h('div', { className: 'row' },
+            h('h3', { id: 'gptimg-services' }, t('管理 API 服务商', 'Manage API providers')),
+            btn(t('关闭', 'Close'), () => management.current.close(), { className: 'quiet', disabled: saving })),
+          editor ? h('form', { className: 'stack', onSubmit: event => {
+            event.preventDefault()
+            const secret = event.currentTarget.elements.namedItem('secret')
+            const raw = secret?.value || ''
+            const value = raw.trim()
+            if (secret) secret.value = ''
+            if (!value && (editor.needsKey || raw)) {
+              setEditor({ ...editor, needsKey: true })
+              return
+            }
+            serviceChange({ op: 'save', id: editor.id, name: editor.name.trim(), base: editor.base.trim(), model: editor.model.trim(), secret: value })
+          } },
+            field('name', t('配置名称', 'Profile name'), t('例如 工作室', 'e.g. Studio')),
+            field('base', t('API 根地址', 'Base URL'), 'https://images.example.com/v1'),
+            field('model', t('模型 ID', 'Model ID'), 'gpt-image-1'),
+            profiles.writable && h('label', null, t('专用 API Key', 'Dedicated API key'), h('input', {
+              type: 'password', name: 'secret', autoComplete: 'new-password', spellCheck: false, maxLength: 4096, disabled: saving,
+              required: !!editor.needsKey,
+              placeholder: editor.needsKey ? t('请重新输入新密钥', 'Re-enter the new key')
+                : editor.id ? t('地址不变时留空可保留原密钥', 'Leave blank to retain the key for the same URL') : t('保存到 DSH 凭据，也可稍后配置', 'Save to DSH or configure later')
+            })),
+            editor.needsKey && h('small', { className: 'err', role: 'alert' }, t(
+              '密钥输入框已清空，请重新输入新密钥再保存。若不换密钥，请返回并重新编辑。',
+              'The key field was cleared. Re-enter the new key before saving, or go back and edit again to keep the existing key.'
+            )),
+            h('small', null, t('仅用可信的兼容服务。请使用该服务专用的密钥。更改地址后需重新配置密钥，旧凭据保留在 DSH。保存将同步切换侧栏和聊天，不发送图片。', 'Use a trusted compatible service and its own key. URL changes require a new key. Old credentials stay in DSH. Saving switches both entry points without sending images.')),
             h('div', { className: 'row' },
-              h(Icon, { size: 24 }),
-              h('h2', { ref: pageTitle, tabIndex: -1 }, title()),
-              h('span', { className: 'badge' }, 'GPT Image 2.6'),
-              btn(t('返回会话', 'Back to chat'), leave, { disabled: false })),
-            h('div', { className: 'grid' }, h('div', { className: 'stack' },
-              select('model', t('模型', 'Model'), [
-                ['gpt-image-2.6-sunburst', 'Sunburst · ' + t('精细', 'Detailed')],
-                ['gpt-image-2.6-flare', 'Flare · ' + t('快速', 'Fast')]
-              ]),
-              h('label', null, editing ? t('修改说明', 'Edit instructions') : t('画面描述', 'Prompt'),
-                h('textarea', {
-                  value: s.prompt, maxLength: 32000, disabled: busy || !!prepared,
-                  onChange: e => update({ prompt: e.target.value }),
-                  placeholder: editing
-                    ? t('想改哪里？哪些细节需要保留？', 'What should change or stay?')
-                    : t('描述主体、构图、光线与风格…', 'Describe the subject, framing, light and style…')
-                })),
-              h('div', { className: 'row' },
-                h('input', {
-                  type: 'file', hidden: true, ref: upload, disabled: busy || !!prepared,
-                  accept: 'image/png,image/jpeg,image/webp', onChange: chooseFile
-                }),
-                btn(t('＋ 参考图', '＋ Reference'), () => upload.current.click(), { disabled: busy || !!prepared }),
-                (image || imageBlocked) && btn(image ? t('新画布', 'New canvas') : t('清空草稿', 'Clear draft'), clearDraft, { disabled: busy || !!prepared })),
-              h('div', { className: 'params' },
-                select('size', t('尺寸', 'Size'), [auto, ...['1024x1024', '1536x1024', '1024x1536', '2048x2048'].map(value => [value, value.replace('x', ' × ')])]),
-                select('quality', t('画质', 'Quality'), [...levels, auto]),
-                select('complexity', t('复杂度', 'Complexity'), levels),
-                h('label', null, t('输出', 'Output'), h('select', { disabled: true }, h('option', null, 'PNG')))),
-                btn(s.preparing ? t('准备确认…', 'Preparing…') : activeBusy ? t('处理中…', 'Working…') : editing ? t('应用修改', 'Apply edit') : t('生成图片', 'Generate image'),
-                prepareRequest, { className: 'primary', disabled: !canGenerate || !!prepared, ref: prepareButton }),
-              activeBusy && h('progress', { 'aria-label': t('处理中', 'Working') }),
-              h('small', null, t(
-                '点击生成后会先显示确认摘要；只有再次确认才会把提示词和所选图片发送至 OpenAI，并按用量计费。结果、提示词和用量记录保存在本机。',
-                'Generate first shows a confirmation summary. Only after you confirm again are the prompt and selected image sent to OpenAI and billed. Results, prompts and usage are saved locally.'
-              )),
-              s.configured === false && h('small', { className: 'err' }, errors.credential),
-              s.credentialError && h('small', { className: 'err' }, errors['credential-status']),
-              s.credentialError && h('small', null, t('付费入口暂时停用；你仍可浏览已有作品。', 'Paid actions are disabled; existing works remain browsable.')),
-              draftErrorText && h('small', { className: 'err', role: 'alert' }, draftErrorText),
-              requestErrorText && h('small', { className: 'err', role: 'alert' }, requestErrorText),
-              systemErrorText && h('small', { className: 'err', role: 'alert' }, systemErrorText)),
-              h('div', { className: 'stack' },
+              btn(t('返回', 'Back'), () => { setEditor(null); setServiceMessage('') }, { disabled: saving }),
+              h('button', { type: 'submit', className: 'primary push', disabled }, t('保存并切换', 'Save and switch'))))
+            : h(R.Fragment, null,
+              h('small', null, t('侧栏与光绘聊天工具共用当前配置。每次付费前请核对接收地址。', 'The sidebar and Studio chat share this profile. Check the destination before each paid call.')),
+              profiles?.items.map(item => {
+                const active = item.id === profiles.active
+                return h('div', { key: item.id, className: 'provider-card', 'data-active': active },
+                  h('div', { className: 'row' }, h('b', null, item.name),
+                    active && h('span', { className: 'saved' }, labeled('check', t('使用中', 'Active')))),
+                  h('small', { dir: 'ltr' }, item.base, item.model && ' · ' + item.model),
+                  h('small', null, t('DSH 凭据名 ', 'DSH credential '), h('code', null, item.ref)),
+                  h('div', { className: 'row' },
+                    !active && btn(t('切换', 'Switch'), () => serviceChange({ op: 'select', id: item.id }), { disabled }),
+                    item.model && btn(t('编辑', 'Edit'), () => editProvider(item), { disabled }),
+                    item.model && !active && btn(t('移除配置', 'Remove profile'), () => {
+                      if (window.confirm(t('移除此配置？DSH 凭据将保留。', 'Remove this profile? Its DSH credential will be retained.'))) serviceChange({ op: 'remove', id: item.id })
+                    }, { className: 'quiet err', disabled }),
+                    active && btn(t('测试连接', 'Test connection'), () => serviceChange({ op: 'probe' }), { disabled: disabled || !s.configured })),
+                  active && h('small', null, s.configured
+                    ? t('测试会携带密钥读取该地址下的模型列表，不发送提示词或作品。', 'Testing sends the key to this provider’s model list endpoint. No prompts or images are sent.')
+                    : t('未就绪。请在 DSH 配置上述凭据并刷新。', 'Not ready. Configure the credential in DSH and refresh.')))
+              }),
+              btn(labeled('add', t('添加兼容服务', 'Add compatible service')), () => editProvider(), { disabled, className: 'primary' })),
+          (saving || serviceMessage) && h('small', { className: 'service-note', 'aria-live': 'polite' },
+            saving ? t('正在处理…', 'Working…') : serviceMessage))
+
+          const fullGallery = expanded && s.items.length > 0
+          const toggleGallery = event => {
+            const panel = event.currentTarget.closest('.library')
+            setExpanded(!fullGallery)
+            requestAnimationFrame(() => panel?.scrollIntoView({ block: fullGallery ? 'nearest' : 'start' }))
+          }
+          const canClear = !!image || imageBlocked || !!s.prompt
+
+          return h('div', { className: 'gptimg' }, h('style', null, css), h('article', null,
+            h('div', { className: 'row top' },
+              h('span', { className: 'logo' }, h(Icon, { size: 22 })),
+              h('h2', { ref: pageTitle, tabIndex: -1 }, t('光绘', 'GPT Image Studio')),
+              h('span', { className: 'version' }, 'Beta 5.1'),
+              btn(labeled('refresh', t('刷新', 'Refresh')), () => { setNotice(''); refresh() }, { className: 'push quiet' }),
+              btn(labeled('back', t('返回会话', 'Back to chat')), leave, { disabled: false })),
+            h('div', { role: 'status', className: 'notice' }, notice || s.receiptNotice),
+            h('div', { className: fullGallery || !s.items.length ? 'grid' : 'grid rail' },
+              h('section', { className: 'panel form stack' },
+                h('div', { className: 'row' },
+                  h('h3', null, editing ? t('编辑设置', 'Edit settings') : t('创作设置', 'Create')),
+                  btn(labeled('add', imageBlocked ? t('清空草稿', 'Clear draft') : t('新画布', 'New canvas')),
+                    clearDraft, { className: 'quiet', disabled: !canClear || busy || !!prepared })),
+                h('label', null, editing ? t('修改说明', 'Edit instructions') : t('画面描述', 'Prompt'),
+                  h('textarea', {
+                    value: s.prompt, maxLength: 32000, disabled: busy || !!prepared,
+                    onChange: e => update({ prompt: e.target.value }),
+                    placeholder: editing
+                      ? t('想改哪里？哪些细节需要保留？', 'What should change or stay?')
+                      : t('描述主体、构图、光线与风格…', 'Describe the subject, framing, light and style…')
+                  })),
+                h('div', { className: 'row' },
+                  h('input', {
+                    type: 'file', hidden: true, ref: upload, disabled: busy || !!prepared,
+                    accept: 'image/png,image/jpeg,image/webp', onChange: chooseFile
+                  }),
+                  btn(h(R.Fragment, null, h(Icon, { size: 16 }), s.reference ? t('更换参考图', 'Replace reference') : t('添加参考图', 'Add reference')),
+                    () => upload.current.click(), { disabled: busy || !!prepared }),
+                  s.reference && h('small', null, s.referenceName)),
+                h('div', { className: 'service' },
+                  h('div', { className: 'row' },
+                    h('label', { htmlFor: 'gptimg-provider' }, t('API 服务商', 'API provider')),
+                    btn(t('管理', 'Manage'), () => {
+                      setServiceMessage('')
+                      management.current.showModal()
+                    }, { className: 'quiet push', disabled: disabled || !profiles })),
+                  h('select', { id: 'gptimg-provider', value: profiles?.active ?? '', disabled: disabled || !profiles,
+                    onChange: event => serviceChange({ op: 'select', id: event.target.value }) },
+                    profiles?.items.map(item => h('option', { key: item.id, value: item.id },
+                      item.model ? item.name : t('OpenAI 官方', 'OpenAI official')))),
+                  provider && h('small', { className: 'endpoint', dir: 'ltr' }, new URL(provider.base).host, ' · ',
+                    s.configured ? t('密钥已配置', 'Key configured') : t('未就绪', 'Not ready')),
+                  serviceMessage && !management.current?.open && h('small', { role: 'alert', className: 'err' }, serviceMessage)),
+                custom ? h('label', null, t('模型', 'Model'), h('div', { className: 'fixed-model' }, provider.model))
+                : select('model', t('模型', 'Model'), [
+                  ['gpt-image-2.6-sunburst', 'Sunburst · ' + t('精细', 'Detailed')],
+                  ['gpt-image-2.6-flare', 'Flare · ' + t('快速', 'Fast')]
+                ]),
+                h('div', { className: 'params' },
+                  select('size', t('尺寸', 'Size'), [auto, ...['1024x1024', '1536x1024', '1024x1536', '2048x2048'].map(value => [value, value.replace('x', ' × ')])]),
+                  select('quality', t('画质', 'Quality'), [...levels, auto]),
+                  !custom && select('complexity', t('复杂度', 'Complexity'), levels),
+                  !custom && h('label', null, t('输出', 'Output'), h('select', { disabled: true }, h('option', null, 'PNG')))),
+                btn(labeled(editing ? 'edit' : 'generate', s.preparing ? t('准备确认…', 'Preparing…') : activeBusy ? t('处理中…', 'Working…') : editing ? t('应用修改', 'Apply edit') : t('生成图片', 'Generate image')),
+                  prepareRequest, { className: 'primary', disabled: !canGenerate || !!prepared || saving, ref: prepareButton }),
+                activeBusy && h('progress', { 'aria-label': t('处理中', 'Working') }),
+                h('small', { className: 'policy' }, glyph('lock'), h('span', null, t(
+                  '先核对摘要，再次确认才会把提示词和所选图片发给所选服务 并按量计费。作品、提示词与用量保存在本机。',
+                  'Review first. Only a second confirmation sends the prompt and selected images to the selected provider for paid processing. Images, prompts and usage are saved locally.'
+                ))),
+                s.configured === false && h('small', { className: 'err' }, errors.credential, ' ', provider?.ref),
+                s.credentialError && h('small', { className: 'err' }, errors[s.credentialError]),
+                s.credentialError && h('small', null, t('付费入口暂时停用；你仍可浏览已有作品。', 'Paid actions are disabled; existing works remain browsable.')),
+                draftErrorText && h('small', { className: 'err', role: 'alert' }, draftErrorText),
+                requestErrorText && h('small', { className: 'err', role: 'alert' }, requestErrorText),
+                systemErrorText && h('small', { className: 'err', role: 'alert' }, systemErrorText)),
+              h('section', { className: 'panel viewer stack' },
+                h('div', { className: 'row' },
+                  h('h3', null, s.mark ? t('局部修改', 'Edit area') : t('画布预览', 'Canvas')),
+                  editing ? h('small', null, s.reference ? t('参考图', 'Reference') : t('编辑中', 'Editing'))
+                    : current && previewReady && h('span', { className: 'saved' }, labeled('check', t('已保存到本机', 'Saved locally')))),
                 h('div', { className: 'stage' }, image
-                  ? h('div', { style: { position: 'relative', maxWidth: '100%' } },
+                  ? h('div', { className: 'frame' },
                     h('img', {
                       src: image, key: displayKey, ref: picture, alt: t('图片预览', 'Preview'),
                       onLoad: event => {
@@ -1076,11 +1443,15 @@ window.__ModuleLoader__.load({
                       onPointerDown: pointerDown, onPointerMove: pointerMove, onPointerUp: pointerUp,
                       onPointerCancel: pointerCancel, onLostPointerCapture: lostCapture
                     }))
-                  : h('div', null, h(Icon, { size: 42 }),
-                    h('small', null, t('生成图片，或上传参考图开始编辑', 'Generate or add a reference to begin')))),
-                image && h('div', { className: 'row' },
-                  current && !editing && h('a', { href: image, download: current.id + '.png' }, t('下载 PNG', 'Download PNG')),
-                  current && !editing && !s.multi && btn(t('继续编辑', 'Continue editing'), () => update({ edit: true, prompt: '', draftError: null }), { disabled: busy || !!prepared || !previewReady }),
+                  : h('div', { className: 'empty' },
+                    h('span', { className: 'empty-art' }, h(Icon, { size: 36 })),
+                    h('b', null, t('从一句描述开始', 'Start with a prompt')),
+                    h('small', null, t('也可以添加参考图，或从图库选择作品继续编辑。', 'Or add a reference or choose a work from your gallery to edit.')))),
+                image && h('div', { className: 'row actions' },
+                  previewReady && h('span', { className: 'info' }, s.natural.width, ' × ', s.natural.height, ' · PNG'),
+                  current && !editing && !s.multi && btn(labeled('edit', t('继续编辑', 'Continue editing')),
+                    () => update({ edit: true, prompt: '', draftError: null }), { className: 'secondary', disabled: busy || !!prepared || !previewReady }),
+                  current && !editing && h('a', { href: image, download: current.id + '.png' }, labeled('download', t('下载 PNG', 'Download PNG'))),
                   editing && btn(s.mark ? t('取消选区', 'Clear selection') : t('局部修改', 'Edit area'), () => {
                     if (s.mark || s.natural) update({
                       mark: !s.mark, painted: null,
@@ -1091,19 +1462,47 @@ window.__ModuleLoader__.load({
                   '在预览上涂抹要修改的区域，再描述修改内容。也可以取消选区，直接整图修改。',
                   'Paint the area to change, then describe the edit. You can also cancel the selection and edit the whole image.'
                 )),
-                current && h('small', { className: 'meta' },
-                  current.prompt || t('（无提示词）', '(No prompt)'), h('br'),
-                  current.model, ' · ', t('请求 ', 'requested '), current.size,
-                  current.actual_width && current.actual_height ? ` · ${t('实际', 'actual ')}${current.actual_width}×${current.actual_height}` : '',
-                  ' · ', current.usage?.total_tokens ?? '—', ' tokens',
-                  current.size !== 'auto' && current.actual_width && current.actual_height &&
-                  current.size !== `${current.actual_width}x${current.actual_height}`
-                    ? h(R.Fragment, null, h('br'), h('span', { className: 'badge' }, t('输出尺寸与请求不同', 'Output size differs from request'))) : null,
-                  h('br'),
-                  t('本地图库 · 自动保存', 'Local gallery · auto-saved')))),
-            current && !s.multi && !s.edit && (canReveal || canTrash) && h('div', { className: 'row actions' },
-              canReveal && btn(t('在 Finder 中显示', 'Show in Finder'), () => manage('reveal', [current.id]), { disabled: busy || !!prepared }),
-              canTrash && btn(t('删除当前图片', 'Delete current image'), () => askDelete([current.id]), { className: 'err', disabled: busy || !!prepared })),
+                current && h('details', { className: 'meta', key: current.id },
+                  h('summary', null, t('作品信息与管理', 'Image details and actions')),
+                  h('small', null,
+                    current.prompt || t('（无提示词）', '(No prompt)'), h('br'),
+                    current.model, ' · ', t('请求 ', 'requested '), current.size,
+                    current.actual_width && current.actual_height ? ` · ${t('实际', 'actual ')}${current.actual_width}×${current.actual_height}` : '',
+                    ' · ', current.usage?.total_tokens ?? '—', ' tokens',
+                    current.size !== 'auto' && current.actual_width && current.actual_height &&
+                    current.size !== `${current.actual_width}x${current.actual_height}`
+                      ? h(R.Fragment, null, h('br'), h('span', { className: 'badge' }, t('输出尺寸与请求不同', 'Output size differs from request'))) : null,
+                    h('br'),
+                    t('本地图库 · 自动保存', 'Local gallery · auto-saved')),
+                  !s.multi && !s.edit && (canReveal || canTrash) && h('div', { className: 'row' },
+                    canReveal && btn(t('在 Finder 中显示', 'Show in Finder'), () => manage('reveal', [current.id]), { disabled: busy || !!prepared }),
+                    canTrash && btn(t('删除当前图片', 'Delete current image'), () => askDelete([current.id]), { className: 'err', disabled: busy || !!prepared })))),
+              h('section', { className: 'panel stack library' + (fullGallery ? ' full' : '') },
+                h('h3', null, t('历史图库', 'Gallery'), ' · ', s.items.length),
+                !s.items.length && h('small', null, t('生成的作品会自动保存在这里。', 'Generated images are saved here automatically.')),
+                h('div', { className: 'gallery' }, s.items.map(item => {
+                  const picked = s.picked.includes(item.id)
+                  const prompt = item.prompt || t('（无提示词）', '(No prompt)')
+                  const caption = prompt.length > 48 ? prompt.slice(0, 48) + '…' : prompt
+                  return btn(h(R.Fragment, null,
+                    h('img', { src: URL_BASE + '?id=' + item.id + (item.imageHash ? '&hash=' + item.imageHash : ''), loading: 'lazy', alt: '', 'aria-hidden': true }),
+                    s.multi && h('span', { className: 'tick', 'aria-hidden': true }, picked && glyph('check')),
+                    fullGallery && h('small', null, caption)), event => selectItem(item, event), {
+                    key: item.id,
+                    'aria-label': caption + ' · ' + new Date(item.time).toLocaleString(),
+                    title: new Date(item.time).toLocaleString() + ' · ' + (item.prompt || ''),
+                    'aria-pressed': s.multi ? picked : item.id === s.selected,
+                    disabled: busy || !!prepared
+                  })
+                })),
+                h('div', { className: 'row library-tools' },
+                  canTrash && (s.items.length > 0 || s.multi) && btn(
+                    s.multi ? t('退出多选', 'Done') : t('多选', 'Select'),
+                    () => { setNotice(''); update({ multi: !s.multi, picked: [] }) }, { disabled: busy || !!prepared }),
+                  s.multi && btn(t('删除所选', 'Delete selected') + ' (' + s.picked.length + ')',
+                    () => askDelete(s.picked), { disabled: busy || !s.picked.length || !!prepared, className: 'err' }),
+                  s.items.length > 0 && btn(labeled('tiles', fullGallery ? t('收起图库', 'Collapse') : t('查看全部', 'View all')),
+                    toggleGallery, { 'aria-expanded': fullGallery })))),
 
             unresolved.length > 0 && h('section', { className: 'section warning', 'aria-label': t('未决请求', 'Unresolved requests') },
               h('h3', null, t('未决请求', 'Unresolved requests')),
@@ -1142,7 +1541,7 @@ window.__ModuleLoader__.load({
 
             s.recoveries.length > 0 && h('section', { className: 'section warning', 'aria-label': t('待恢复图片', 'Recovery') },
               h('h3', null, t('待恢复的已生成图片', 'Generated images awaiting local recovery')),
-              h('small', null, t('图片已经生成；请下载或仅重试本地保存。重试不会再次调用 OpenAI。', 'The image was already generated. Download it or retry only the local save; retrying sends no OpenAI request.')),
+              h('small', null, t('图片已经生成；请下载或仅重试本地保存。重试不会再次调用图片服务。', 'The image was already generated. Download it or retry only the local save; retrying sends no image request.')),
               s.recoveries.map(recovery => h('div', { className: 'recovery', key: recovery.id },
                 h('img', { src: URL_BASE + '?recovery=' + recovery.id, alt: t('待恢复图片预览', 'Recovery preview') }),
                 h('div', { className: 'stack', style: { gap: 6 } },
@@ -1177,22 +1576,11 @@ window.__ModuleLoader__.load({
                 issue.recoverable && h('small', null, t('有可用图片：可在上方待恢复区下载或恢复，不必删除。', 'A valid image exists: download or recover it above instead of deleting.')),
                 canTrash && btn(t('清理', 'Clean up'), () => askDelete([issue.id]), { className: 'err', disabled: busy || !!prepared }))))),
 
-            h('div', { className: 'row' },
-              h('h3', null, t('历史图库', 'Gallery'), ' · ', s.items.length),
-              btn(t('刷新', 'Refresh'), () => { setNotice(''); refresh() }, { disabled: busy }),
-              s.requests.some(request => ['saved', 'failed', 'cancelled'].includes(request.status)) &&
-              btn(t('清理已结束日志', 'Clear finished logs'), askPurge, { disabled: busy || !!prepared }),
-              canTrash && (s.items.length > 0 || s.multi) && btn(
-                s.multi ? t('退出多选', 'Done') : t('多选', 'Select'),
-                () => { setNotice(''); update({ multi: !s.multi, picked: [] }) }, { disabled: busy || !!prepared }),
-              s.multi && btn(t('删除所选', 'Delete selected') + ' (' + s.picked.length + ')',
-                () => askDelete(s.picked), { disabled: busy || !s.picked.length || !!prepared, className: 'err' }),
-              canTrash && !s.multi && s.items.length > 0 && btn(t('清空图库', 'Clear gallery'),
-                () => askDelete(s.items.map(item => item.id)), { disabled: busy || !!prepared, className: 'err' })),
             s.items.length > 0 && !canTrash && h('small', null, t(
               '当前系统预计可以生成和下载，但尚未实机验证；图库删除和 Finder 定位仅支持 macOS。',
               'Generation and download are expected here but not verified on this OS; gallery deletion and Finder reveal currently require macOS.'
             )),
+            manageProviders,
             h('dialog', {
               ref: deleteDialog, onCancel: () => setPendingDelete(null),
               onClose: () => {
@@ -1241,17 +1629,21 @@ window.__ModuleLoader__.load({
             }, preview && h(R.Fragment, null,
               h('h3', { id: 'gptimg-generate-title' }, t('确认这一次付费请求？', 'Confirm this paid request?')),
               h('p', null, t(
-                '以下内容是本次将提交的固定快照。只有按下确认才会调用 OpenAI；取消不会发送。',
-                'This is the immutable snapshot that will be submitted. OpenAI is called only after you confirm; cancel sends nothing.'
+                '以下内容是本次将提交的固定快照。只有按下确认才会调用所选服务；取消不会发送。',
+                'This is the immutable snapshot that will be submitted. The provider is called only after you confirm; cancel sends nothing.'
               )),
-              confirmBase && h('div', { className: 'confirm-media' },
+              h('div', { className: 'preview-meta' },
+                h('b', null, t('接收方 · ', 'Destination · '), preview.provider.name),
+                h('span', { dir: 'ltr' }, preview.provider.base),
+                preview.provider.custom && h('small', null, t('自定义服务将收到提示词和所选图片，请确认信任该地址。', 'This custom service receives the prompt and selected images. Verify that you trust it.'))),
+              confirmBase && h('div', { className: confirmMask ? 'confirm-media masked' : 'confirm-media' },
                 h('div', { className: 'confirm-image' },
                   h('img', { src: confirmBase, alt: t('即将发送的底图', 'Base image to be sent') }),
                   confirmMask && h('img', { className: 'mask-overlay', src: confirmMask, alt: t('即将发送的选区示意', 'Mask selection to be sent') })),
                 confirmMask && h('div', { className: 'mask-preview' },
                   h('img', { src: confirmMask, alt: t('高对比蒙版预览：亮色区域为将要修改的部分', 'High-contrast mask preview: bright areas will be edited') })),
                 confirmMask && h('small', null, t('高对比蒙版预览：亮色区域为将要修改的部分。', 'High-contrast mask preview: bright areas are the region to edit.')),
-                h('small', null, t('底图与选区预览；此图与实际提交的不可变快照绑定。', 'Preview of the base and selection; bound to the immutable snapshot that will be sent.')),
+                h('small', null, t('下方校验值对应本次确认的图片。', 'These hashes identify the images in this confirmation.')),
                 preview.sourceHash && h('small', null, 'SHA-256 · ', preview.sourceHash),
                 preview.referenceHash && h('small', null, t('参考图 SHA-256', 'Reference SHA-256'), ' · ', preview.referenceHash),
                 preview.maskHash && h('small', null, t('蒙版 SHA-256', 'Mask SHA-256'), ' · ', preview.maskHash)),
@@ -1259,38 +1651,31 @@ window.__ModuleLoader__.load({
                 h('small', null, t('操作', 'Operation'), t('：', ': '), preview.mode === 'generate' ? t('文生图', 'Generate') : preview.mode === 'mask-edit' ? t('局部编辑（包含透明蒙版）', 'Masked edit (transparent mask included)') : t('整图编辑（不包含蒙版）', 'Whole-image edit (no mask)')),
                 h('small', null, t('底图', 'Base'), t('：', ': '), preview.sourceId ? t('图库作品 ', 'Gallery ') + preview.sourceId.slice(0, 8) : preview.hasReference ? t('上传的参考图（已转为 PNG）', 'Uploaded reference (normalized to PNG)') : t('无底图', 'None')),
                 preview.width && h('small', null, t('底图尺寸', 'Base size'), t('：', ': '), `${preview.width} × ${preview.height}`),
-                h('small', null, t('模型与参数', 'Model and parameters'), t('：', ': '), `${modelLabel(preview.model)} · ${preview.quality} · ${preview.complexity} · ${preview.size}`),
+                h('small', null, t('模型与参数', 'Model and parameters'), t('：', ': '), `${modelLabel(preview.model)} · ${preview.quality}${preview.complexity ? ' · ' + preview.complexity : ''} · ${preview.size}`),
                 h('small', null, t('提示词', 'Prompt'), t('：', ': '), preview.prompt)),
               confirmRisk && h('p', { className: 'err' }, t(
                 `本确认创建时已有或当前出现了未决请求（${[...new Set([...preparedRisk, ...unresolved.map(item => item.id)])].join('、') || '见未决列表'}），可能已经扣费。实际提交时会再次核对本机最新状态；如风险变化，旧确认会失效并要求重新确认。继续可能产生另一笔费用。`,
                 `Unresolved requests existed when this confirmation was prepared or are visible now (${[...new Set([...preparedRisk, ...unresolved.map(item => item.id)])].join(', ') || 'see the unresolved list'}); they may already be billed. The host rechecks the latest state again before sending; if risk changed, this confirmation is rejected and must be renewed. Confirming may create another charge.`
               )),
               h('p', null, t(
-                '将把此快照发送给 OpenAI，费用按实际用量由 OpenAI 收取。若结果未知或连接中断，插件不会自动重试；请先刷新核对。',
-                'This snapshot will be sent to OpenAI and billed by usage. If the result is unknown or interrupted, the plugin will not retry automatically; refresh first.'
+                '将把此快照发给上方服务商，费用按其标准收取。若结果未知或连接中断，插件不会自动重试；请先刷新核对。',
+                'This snapshot will be sent to the provider above and billed under its terms. If the result is unknown or interrupted, the plugin will not retry automatically; refresh first.'
               )),
               h('div', { className: 'row' },
                 btn(t('取消', 'Cancel'), closePrepared, { autoFocus: true, disabled: false }),
                 btn(confirmRisk ? t('仍然确认（可能再次收费）', 'Confirm anyway (may charge again)') : t('确认生成（付费）', 'Confirm paid generation'),
                   create, { disabled: busy || !sameDraft(draftFromState(s), prepared.draft), className: 'primary' })))),
 
-            h('div', { role: 'status', className: 'notice' }, notice || s.receiptNotice),
-            h('small', null, t('当前图库 Token 覆盖（仅完整现存作品，删除后相应减少，不代表账单）', 'Token coverage for this gallery only (complete works; deleted items excluded; not a bill)'),
-              ' · ', t('有回报', 'With usage'), ' ', `${stats.length}/${s.items.length}`,
-              ' · ', t('输入', 'Input'), ' ', sum('input_tokens'),
-              ' · ', t('输出', 'Output'), ' ', sum('output_tokens'),
-              ' · ', t('总计', 'Total'), ' ', sum('total_tokens'), ' tokens'),
-            h('div', { className: 'gallery' }, s.items.map(item => {
-                const picked = s.picked.includes(item.id)
-                return btn(h(R.Fragment, null,
-                h('img', { src: URL_BASE + '?id=' + item.id + (item.imageHash ? '&hash=' + item.imageHash : ''), loading: 'lazy', alt: item.prompt || t('图库图片', 'Gallery image') }),
-                h('small', null, s.multi ? (picked ? '☑ ' : '☐ ') : '', item.prompt || t('（无提示词）', '(No prompt)'))), event => selectItem(item, event), {
-                key: item.id,
-                title: new Date(item.time).toLocaleString() + ' · ' + (item.prompt || ''),
-                'aria-pressed': s.multi ? picked : item.id === s.selected,
-                disabled: busy || !!prepared
-              })
-            }))
+            h('div', { className: 'row foot' },
+              h('small', null, t('当前图库 Token 覆盖（仅完整现存作品，删除后相应减少，不代表账单）', 'Token coverage for this gallery only (complete works; deleted items excluded; not a bill)'),
+                ' · ', t('有回报', 'With usage'), ' ', `${stats.length}/${s.items.length}`,
+                ' · ', t('输入', 'Input'), ' ', sum('input_tokens'),
+                ' · ', t('输出', 'Output'), ' ', sum('output_tokens'),
+                ' · ', t('总计', 'Total'), ' ', sum('total_tokens'), ' tokens'),
+              s.requests.some(request => ['saved', 'failed', 'cancelled'].includes(request.status)) &&
+              btn(t('清理已结束日志', 'Clear finished logs'), askPurge, { className: 'quiet', disabled: busy || !!prepared }),
+              canTrash && !s.multi && s.items.length > 0 && btn(t('清空图库', 'Clear gallery'),
+                () => askDelete(s.items.map(item => item.id)), { className: 'quiet err', disabled: busy || !!prepared }))
           ))
         }
 

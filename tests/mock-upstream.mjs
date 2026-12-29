@@ -9,6 +9,11 @@ if (dir) {
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
   globalThis.fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url === 'https://studio.test/v1/models') {
+      if (init.method !== 'GET' || init.body || init.headers.Authorization !== 'Bearer mock-provider-5') return new Response(null, { status: 403 })
+      return Response.json({ data: [{ id: 'paint-v5' }] })
+    }
+    if (url.startsWith('https://studio.test/') || url.startsWith('https://api.openai.com/v1/models')) throw Error('Unexpected mock route')
     if (!url.startsWith('https://api.openai.com/v1/images/')) return realFetch(input, init)
     const control = JSON.parse(fs.readFileSync(join(dir, 'control.json'), 'utf8'))
     const requestDir = join(dir, 'last-request')

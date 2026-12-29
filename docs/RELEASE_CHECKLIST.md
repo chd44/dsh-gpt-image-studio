@@ -28,5 +28,5 @@ Use this checklist for future GPT Image Studio releases. It is a maintainer aid,
 - Beta 4 real paid validation covers only `gpt-image-2.6-flare`, `low` quality, `low` complexity and `1024x1024`: one generation and one masked edit. Sunburst, higher quality, other sizes, reference uploads, multi-turn edits and paid network-failure paths remain unverified.
 - A native approval **Allow once** path was exercised in real DSH Web; manual deny/cancel clicks, unavailable-approval desktop UI and an Electron-shell click-through were not exercised.
 - macOS Trash/Finder is the only platform capability implemented; Windows/Linux are untested.
-- No telemetry, relay, third-party provider, pagination or batch generation. Known low-frequency recovery/conflict/permission limits are documented in README/SECURITY.
+- No telemetry, developer-operated relay, pagination or batch generation. Optional third-party providers receive the data described in PRIVACY.md. Known low-frequency recovery/conflict/permission limits are documented in README/SECURITY.
 - Never publish personal API keys, personal gallery files, private local paths, internal review notes or the old private plugin identifier.

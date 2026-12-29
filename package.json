@@ -1,6 +1,6 @@
 {
   "name": "dsh-gpt-image-studio",
-  "version": "0.1.0-beta.4",
+  "version": "0.1.0-beta.5.1",
   "description": "A lightweight, privacy-focused GPT Image 2.6 studio for DeepSeek Harness with chat generation, editing and a local gallery.",
   "license": "MIT",
   "author": "chd44",
@@ -53,7 +53,7 @@
   "scripts": {
     "test": "node --test",
     "test:browser": "node tests/browser.e2e.mjs",
-    "build": "node --check index.js && node --check src/studio.js && node --check src/image.js && node --check src/platform.js && node --check client.js && node --input-type=module -e \"import fs from 'node:fs';for(const p of ['cordis.patch.yml','locale/en.json','locale/zh.json','package.json'])JSON.parse(fs.readFileSync(p))\"",
+    "build": "node --check index.js && node --check src/studio.js && node --check src/providers.js && node --check src/image.js && node --check src/platform.js && node --check client.js && node --input-type=module -e \"import fs from 'node:fs';for(const p of ['cordis.patch.yml','locale/en.json','locale/zh.json','package.json'])JSON.parse(fs.readFileSync(p))\"",
     "pack:check": "npm pack --dry-run --ignore-scripts --offline"
   },
   "dsh": {
